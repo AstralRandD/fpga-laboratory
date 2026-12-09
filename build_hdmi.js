@@ -1,0 +1,2 @@
+const fs=require('fs'),path=require('path'),read=f=>fs.readFileSync(path.join(__dirname,f),'utf8');
+let html=read('hdmi.template.html').replace('<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="hdmi.css">',()=>'<style>'+read('style.css')+read('hdmi.css')+'</style>').replace('<script src="hdmi-model.js"></script><script src="hdmi.js"></script>',()=>'<script>'+read('hdmi-model.js')+'\nconst RTL='+JSON.stringify(read('rtl/hdmi_capture.v'))+';\n'+read('hdmi.js')+'</script>');fs.writeFileSync(path.join(__dirname,'hdmi.html'),html);

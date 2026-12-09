@@ -1,0 +1,93 @@
+/* Astral Virtual FPGA Laboratory — interface, independent of model.js. */
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const exps={1:{name:'The D-type flip-flop',file:'dff.v',source:`// Experiment 001: one-bit D-type flip-flop.
+// Async active-high reset; rising-edge capture.
+module dff (
+    input wire clk, rst, d,
+    output reg q
+);
+    always @(posedge clk or posedge rst)
+        if (rst)
+            q <= 1'b0;
+        else
+            q <= d;
+endmodule`,reset:9,capture:11},8:{name:'The eight-bit register',file:'register8.v',source:`// Experiment 002: eight-bit parallel register.
+// Async active-high reset; synchronous enable.
+module register8 (
+    input wire clk, rst, en,
+    input wire [7:0] d,
+    output reg [7:0] q
+);
+    always @(posedge clk or posedge rst)
+        if (rst)
+            q <= 8'b0;
+        else if (en)
+            q <= d;
+        // Otherwise retain the previous value.
+endmodule`,reset:10,capture:12,hold:13}};
+const labels={d:'D — data input',q:'Q — stored output',clk:'CLK — clock',rst:'RST — asynchronous reset',en:'EN — clock enable'};
+const descriptions={d:'The value presented to the register. Editing D does not change Q until a rising clock edge is accepted.',q:'Stored data. Q captures D at an accepted rising edge, holds otherwise, and clears immediately when reset is asserted.',clk:'Rising edges trigger the register. Falling edges do not capture data. The model clock is independent of playback speed.',rst:'Active-high asynchronous reset. Assertion clears Q immediately, even with the clock stopped or enable low. Deassertion does not capture D.',en:'Active-high synchronous clock enable. When EN is low the register retains Q on a rising edge, unless reset is asserted.'};
+let m=new LabModel(1), timer=null, tab='procedure';const notes={1:'',8:''};let selected='q';
+const freq=()=>Number($('freq').value), ns=t=>t*250/freq();
+const fmt=n=>Number(n.toFixed(3)).toString();
+const hex=(n,w=m.width)=>n.toString(16).toUpperCase().padStart(w===8?2:1,'0');
+const bin=(n,w=m.width)=>n.toString(2).padStart(w,'0');
+const width=k=>['d','q'].includes(k)?m.width:1;
+const sigval=k=>width(k)===8?'0x'+hex(m[k]):String(m[k]);
+const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const signalNames=()=>m.width===8?['d','clk','rst','en','q']:['d','clk','rst','q'];
+function wire(k,path,x,y,show=true){const col=width(k)===8?'#38698c':m[k]?'#24843e':'#64748b';return `<g data-signal="${k}" role="button" tabindex="0" aria-label="Inspect ${labels[k]}"><path class="wire ${selected===k?'selected':''}" d="${path}" stroke="${col}"/><path class="hit" d="${path}"/>${show?`<text x="${x}" y="${y}" class="siglabel">${sigval(k)}</text>`:''}</g>`;}
+function block(x,y,w,h,txt){return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" fill="#dbe7f2" stroke="#19283b" stroke-width="2"/><text x="${x+w/2}" y="${y+h/2+5}" text-anchor="middle" class="svgbody" style="font-weight:bold">${txt}</text>`;}
+function drawDiagram(){let svg='';const expanded=m.width===8&&$('view').value==='expanded';
+if(expanded){
+$('diagram').setAttribute('viewBox','0 0 620 265');
+svg+=`<text x="18" y="17" class="siglabel">D[7:0]</text><text x="18" y="30" class="svgbody" style="font-size:12px">D = 0x${hex(m.d)}</text><text x="18" y="189" class="siglabel">Q[7:0]</text><text x="18" y="205" class="svgbody" style="font-size:12px">Q = 0x${hex(m.q)}</text>`;
+for(let i=7;i>=0;i--){let x=112+(7-i)*62;let d=(m.d>>i)&1,q=(m.q>>i)&1;let c=v=>v?'#24843e':'#64748b';
+svg+=`<g data-signal="d" tabindex="0" role="button" aria-label="Inspect D bit ${i}"><text x="${x+23}" y="18" class="siglabel" text-anchor="middle">${i}</text><path class="wire" stroke="${c(d)}" d="M${x+23} 42V67"/><text x="${x+23}" y="38" text-anchor="middle" class="siglabel">${d}</text></g>`;
+svg+=block(x,67,46,82,'FF');svg+=`<text x="${x+23}" y="80" class="svgbody" text-anchor="middle" style="font-size:11px">D</text><text x="${x+23}" y="141" class="svgbody" text-anchor="middle" style="font-size:11px">Q</text><path d="M${x} 103l7 5-7 5" fill="none" stroke="#19283b"/><g data-signal="q" role="button" tabindex="0" aria-label="Inspect Q bit ${i}"><path class="wire" stroke="${c(q)}" d="M${x+23} 149V177"/><text x="${x+23}" y="193" text-anchor="middle" class="siglabel">${q}</text></g>`;
+// Shared signals enter the side/bottom; crossing lines are deliberately separated from D/Q paths.
+svg+=`<path d="M${x} 108H${x-5}V215" stroke="${c(m.clk)}" stroke-width="1.3" fill="none"/><path d="M${x+46} 120H${x+50}V231" stroke="${c(m.rst)}" stroke-width="1.3" fill="none"/><path d="M${x+46} 132H${x+54}V247" stroke="${c(m.en)}" stroke-width="1.3" fill="none"/><circle cx="${x-5}" cy="215" r="2.6" fill="${c(m.clk)}"/><circle cx="${x+50}" cy="231" r="2.6" fill="${c(m.rst)}"/><circle cx="${x+54}" cy="247" r="2.6" fill="${c(m.en)}"/>`;
+}
+svg+=`<text x="12" y="219" class="siglabel">CLK</text><text x="12" y="235" class="siglabel">RST</text><text x="12" y="251" class="siglabel">EN</text>`;
+svg+=wire('clk','M75 215H610',82,210)+wire('rst','M75 231H610',82,226)+wire('en','M75 247H610',82,242);
+}else{
+$('diagram').setAttribute('viewBox','0 0 620 250');const is8=m.width===8;
+svg+=block(235,35,150,158,is8?'8-bit register':'D-type FF');
+svg+=`<text x="247" y="66" class="siglabel">D</text><text x="356" y="66" class="siglabel">Q</text><path d="M235 127l13 8-13 8" stroke="#19283b" stroke-width="2" fill="none"/><text x="280" y="181" class="svgbody">RST</text>${is8?'<text x="342" y="181" class="svgbody">EN</text>':''}<text x="18" y="63" class="siglabel">${is8?'D[7:0]':'D'}</text><text x="18" y="139" class="siglabel">CLK</text><text x="18" y="224" class="siglabel">RST</text><text x="550" y="63" class="siglabel">${is8?'Q[7:0]':'Q'}</text>`;
+svg+=wire('d','M85 73H235',125,63)+wire('clk','M85 135H235',125,125)+wire('rst','M85 220H300V193',125,210)+wire('q','M385 73H545',430,63);
+if(is8){svg+=`<text x="550" y="224" class="siglabel">EN</text>`+wire('en','M545 220H354V193',465,210)+`<path d="M159 80l12-14 M464 80l12-14" stroke="#19283b" stroke-width="1.5"/><text x="174" y="91" class="svgbody">8</text><text x="477" y="91" class="svgbody">8</text><text x="310" y="157" class="siglabel" text-anchor="middle">0x${hex(m.q)}</text>`;}
+}
+$('diagram').innerHTML=svg;
+}
+function code(){const e=exps[m.width];$('filename').textContent=e.file;$('code').innerHTML=e.source.split('\n').map((s,i)=>{let txt=esc(s);if(s.trim().startsWith('//'))txt=`<span class="comment">${txt}</span>`;else txt=txt.replace(/\b(module|input|wire|output|reg|always|posedge|or|if|else|endmodule)\b/g,'<span class="kw">$1</span>');return `<div class="line" data-line="${i+1}"><span class="lineno">${i+1}</span><span>${txt}</span></div>`;}).join('');}
+function drawCode(){const e=exps[m.width];document.querySelectorAll('.line').forEach(l=>l.classList.toggle('active',Number(l.dataset.line)===e[m.assignment]));$('action').textContent={initial:'Initial state — Q assumed zero.',input:'Input changed — no data capture.',reset:'Reset active — Q cleared.',capture:'Rising edge — D transferred to Q.',hold:'Rising edge — EN low, Q retained.',fall:'Falling edge — no data capture.'}[m.last];}
+function drawScope(){let end=Math.max(32,Math.ceil(m.tick/4)*4),start=end-32;const x=t=>76+(t-start)*17.25;let svg='';const keys=m.width===8?['clk','d','rst','en','q']:['clk','d','rst','q'];const spacing=keys.length===5?38:45;const cols={clk:'#62e0f3',d:'#f8d56c',rst:'#ff8181',en:'#e1b7ff',q:'#91ec94'};
+for(let t=start;t<=end;t+=4){let xx=x(t);svg+=`<path d="M${xx} 12V211" stroke="#314e62" stroke-dasharray="3 4"/><text x="${xx}" y="229" fill="#c8d7df" text-anchor="${t===start?'start':t===end?'end':'middle'}" font-size="11" font-family="monospace">${fmt(ns(t))}</text>`;}
+const past=m.history.filter(h=>h.tick<=start);const seed=past.length?past[past.length-1]:null;const events=(seed?[{...seed,tick:start}]:[]).concat(m.history.filter(h=>h.tick>start&&h.tick<=m.tick));
+// Coalesce events at the same model timestamp; scope shows final ideal settled value.
+const ev=[];for(const h of events){if(ev.length&&ev[ev.length-1].tick===h.tick)ev[ev.length-1]=h;else ev.push(h);}
+keys.forEach((k,i)=>{const y=35+i*spacing,bus=width(k)===8,col=cols[k];svg+=`<text x="7" y="${y}" fill="${col}" font-size="14" font-family="monospace">${k.toUpperCase()}${bus?'[7:0]':''}</text><path d="M76 ${y+9}H628" stroke="#314e62"/>`;
+if(!ev.length)return;
+if(bus){let segs=[];for(const h of ev){if(!segs.length||segs.at(-1)[k]!==h[k])segs.push(h);}segs.forEach((h,j)=>{let x1=x(h.tick),x2=x(j+1<segs.length?segs[j+1].tick:m.tick);if(x2-x1<1)return;let b=Math.min(4,(x2-x1)/3);svg+=`<path d="M${x1} ${y}L${x1+b} ${y-10}H${x2-b}L${x2} ${y}L${x2-b} ${y+10}H${x1+b}Z" stroke="${col}" fill="#173449" stroke-width="1.5"/>`;if(x2-x1>23)svg+=`<text x="${(x1+x2)/2}" y="${y+4}" text-anchor="middle" fill="${col}" font-family="monospace" font-size="12">${hex(h[k])}</text>`;});}
+else{let p='';ev.forEach((h,j)=>{let yy=y+8-h[k]*20,xx=x(h.tick);p+=j?`H${xx}V${yy}`:`M${xx} ${yy}`;});p+=`H${x(m.tick)}`;svg+=`<path d="${p}" stroke="${col}" stroke-width="2.2" fill="none"/>`;}
+});let cursor=x(m.tick);svg+=`<path d="M${cursor} 8V211" stroke="#f6f0d8" stroke-dasharray="4 4" opacity=".65"/><text x="${Math.min(625,Math.max(80,cursor))}" y="9" fill="#fff5df" text-anchor="${cursor>580?'end':'start'}" font-size="10">NOW</text>`;$('scope').innerHTML=svg;$('period').textContent='T = '+fmt(1000/freq())+' ns';}
+function drawInputs(){const a=document.activeElement;for(const b of $('bitrow').querySelectorAll('button')){const i=Number(b.dataset.bit);const val=(m.d>>i)&1;b.innerHTML=`<small>${m.width===1?'D':'D'+i}</small>${val}`;b.classList.toggle('on',!!val);b.setAttribute('aria-pressed',String(!!val));}for(const [id,val] of [['binary',bin(m.d)],['hexinput',hex(m.d)],['decinput',String(m.d)]])if(a!==$(id))$(id).value=val;$('reset').textContent='RST = '+m.rst;$('reset').classList.toggle('on',!!m.rst);$('reset').setAttribute('aria-pressed',String(!!m.rst));$('enable').textContent='EN = '+m.en;$('enable').classList.toggle('on',!!m.en);$('enable').setAttribute('aria-pressed',String(!!m.en));}
+function drawInspector(){const w=width(selected),v=m[selected];$('signal').value=selected;$('width').textContent=w+(w===1?' bit':' bits');$('valbin').textContent=bin(v,w);$('valhex').textContent='0x'+hex(v,w);$('valdec').textContent=v;$('desc').textContent=descriptions[selected];$('sigactivity').textContent=['d','q'].includes(selected)?'Payload bus: '+w+' bit'+(w===1?'':'s')+' per accepted clock edge.':'Control signal — not included in payload bandwidth.';}
+function drawBandwidth(){let req=Number($('required').value);if($('required').value.trim()===''||!Number.isFinite(req)||req<0||req>10000){$('required').setAttribute('aria-invalid','true');$('verdict').textContent='Enter a data rate from 0 to 10000 MB/s.';return;}$('required').removeAttribute('aria-invalid');const b=m.bandwidth(freq(),req),pct=b.utilisation*100;$('busclock').textContent=m.width+' bit'+(m.width===1?'':'s')+' / '+freq()+' MHz';$('capacity').textContent=b.capacity.toFixed(3)+' MB/s';$('mbits').textContent=fmt(b.capacity*8)+' Mbit/s';$('duty').textContent=b.duty===null?'—':(100*b.duty).toFixed(1)+'%';$('transfers').textContent=m.accepted+' of '+m.edges+' edges';$('effective').textContent=b.effective===null?'—':b.effective.toFixed(3)+' MB/s';$('utilisation').textContent=fmt(pct)+'% of nominal capacity';$('meterfill').style.width=Math.min(100,pct)+'%';$('meterfill').classList.toggle('over',pct>100);$('verdict').textContent=req>b.capacity?'Requirement exceeds nominal capacity.':b.effective===null?'Clock the circuit to estimate effective rate.':req>b.effective?'Requirement exceeds estimated effective rate.':'Requirement within estimated effective rate.';}
+function draw(){drawInputs();drawDiagram();drawCode();drawScope();drawInspector();drawBandwidth();$('count').textContent=m.edges;$('accepted').textContent=m.accepted;$('clkval').textContent=m.clk;$('time').textContent=fmt(ns(m.tick))+' ns';$('status').textContent=timer!==null?'RUNNING':m.rst?'RESET ASSERTED':m.clk?'CLOCK HIGH':'READY';}
+function pause(){if(timer!==null)clearInterval(timer);timer=null;$('run').disabled=false;$('pause').disabled=true;$('step').disabled=false;$('half').disabled=false;draw();}
+function run(){if(timer!==null)return;timer=setInterval(()=>{m.pulse();draw();},Number($('speed').value));$('run').disabled=true;$('pause').disabled=false;$('step').disabled=true;$('half').disabled=true;draw();}
+function restart(){pause();m.restart();$('inputmsg').textContent='Edit data, then apply a clock pulse.';draw();}
+const content={1:{procedure:'<ol><li>Restart. Set D to 1 and observe that Q remains 0.</li><li>Apply a half cycle: Q becomes 1 at the rising edge. Apply another half cycle: Q holds.</li><li>Assert RST with the clock stopped. Q immediately becomes 0.</li><li>Release RST. Q remains 0 until another rising edge captures D.</li></ol>',theory:'A D-type flip-flop stores one bit. The positive edge of CLK captures D; the asynchronous reset has priority and clears Q independently of the clock. In Verilog, <code>always @(posedge clk or posedge rst)</code> describes these two triggering events. The non-blocking assignment models the stored state. Real devices have setup, hold and propagation requirements not modelled here.'},8:{procedure:'<ol><li>Restart. Enter A5 in the hexadecimal box (binary 10100101; decimal 165), then press Enter or leave the box.</li><li>Observe Q before and after the first clock pulse. Select the expanded eight-flip-flop view.</li><li>Set EN to 0 and D to 3C. Apply a pulse: Q must remain A5.</li><li>Set EN to 1 and apply another pulse: Q becomes 3C. At 10 MHz, two accepted edges out of three imply an estimated 6.667 MB/s.</li><li>Assert reset without clocking, then release it. Compare the timing, code and inspector.</li></ol>',theory:'Eight D-type flip-flops share a clock, reset and enable, capturing an eight-bit word in parallel. Enable selects whether a rising edge captures D or retains Q; it is not a gated clock. An eight-bit word at 10 million accepted transfers per second represents 10 MB/s. At an observed acceptance ratio of 50%, the extrapolated effective rate is 5 MB/s. The expanded drawing is a functional representation, not a physical FPGA netlist.'}};
+function notebook(){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('chosen',b.dataset.tab===tab));$('notebox').hidden=tab!=='notes';$('tabtext').innerHTML=tab==='verification'?'<p>RTL source is supplied in <code>rtl/</code>, together with a self-checking comparison testbench and model vectors in <code>tests/</code>. See README.txt and TEST_REPORT.txt for the verification status and commands. This interface models the intended logic in JavaScript; it does not execute the RTL.</p>':tab==='notes'?'<p>Notes are not stored permanently. Export the record before closing the browser.</p>':content[m.width][tab];$('notes').value=notes[m.width];}
+function selectExperiment(w){pause();m=new LabModel(w);selected='q';$('experiment-title').textContent='Experiment 00'+(w===1?'1':'2')+' — '+exps[w].name;$('viewtools').hidden=w===1;$('entryrow').hidden=w===1;$('enable').hidden=w===1;$('signal').innerHTML=signalNames().map(k=>`<option value="${k}">${labels[k]}</option>`).join('');$('bitrow').innerHTML=Array.from({length:w},(_,j)=>`<button class="bit" data-bit="${w-1-j}" aria-label="Toggle D bit ${w-1-j}">0</button>`).join('');$('experiments').querySelectorAll('button').forEach(b=>{b.classList.toggle('chosen',+b.dataset.exp===w);b.setAttribute('aria-pressed',String(+b.dataset.exp===w));});$('inputmsg').textContent='Edit data, then apply a clock pulse.';code();notebook();draw();}
+$('experiments').onclick=e=>{const b=e.target.closest('[data-exp]');if(b&&+b.dataset.exp!==m.width)selectExperiment(+b.dataset.exp);};$('bitrow').onclick=e=>{const b=e.target.closest('[data-bit]');if(b){m.input('d',m.d^(1<<Number(b.dataset.bit)));$('inputmsg').textContent='Data input changed.';draw();}};
+for(const [id,regex,base] of [['binary',/^[01]{1,8}$/,2],['hexinput',/^[0-9a-f]{1,2}$/i,16],['decinput',/^\d{1,3}$/,10]]){const el=$(id);const commit=()=>{const s=el.value.trim();if(!regex.test(s)||parseInt(s,base)>255){$('inputmsg').textContent='Invalid value. Use an integer from 0 to 255 in the selected base.';el.value=id==='binary'?bin(m.d):id==='hexinput'?hex(m.d):m.d;return;}m.input('d',parseInt(s,base));$('inputmsg').textContent='Data input set to '+m.d+' (0x'+hex(m.d)+').';el.value=id==='binary'?bin(m.d):id==='hexinput'?hex(m.d):m.d;draw();};el.addEventListener('change',commit);el.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();commit();el.blur();}});}
+$('reset').onclick=()=>{m.input('rst',m.rst^1);draw();};$('enable').onclick=()=>{m.input('en',m.en^1);draw();};$('step').onclick=()=>{m.pulse();draw();};$('half').onclick=()=>{m.half();draw();};$('run').onclick=run;$('pause').onclick=pause;$('clear').onclick=restart;$('freq').onchange=restart;$('speed').onchange=()=>{if(timer!==null){pause();run();}};$('view').onchange=drawDiagram;$('signal').onchange=()=>{selected=$('signal').value;drawInspector();drawDiagram();};$('required').oninput=drawBandwidth;
+function selectSignal(e){const g=e.target.closest('[data-signal]');if(g){selected=g.dataset.signal;drawInspector();drawDiagram();if(e.type==='keydown')$('signal').focus();}}
+$('diagram').addEventListener('click',selectSignal);$('diagram').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectSignal(e);}});
+document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;notebook();}};$('notes').oninput=()=>{notes[m.width]=$('notes').value;};$('export').onclick=()=>{const b=m.bandwidth(freq(),Number($('required').value)||0);const record=`ASTRAL ENGINEERING — TB25 / V02\nExperiment: ${exps[m.width].name}\nModel clock: ${freq()} MHz\nModel time: ${fmt(ns(m.tick))} ns\nRising edges: ${m.edges}\nAccepted edges: ${m.accepted}\nD: ${m.d}; Q: ${m.q}; CLK: ${m.clk}; RST: ${m.rst}${m.width===8?'; EN: '+m.en:''}\nNominal capacity: ${b.capacity.toFixed(3)} MB/s\nEstimated effective rate: ${b.effective===null?'Not yet available':b.effective.toFixed(3)+' MB/s'}\n\nOBSERVATIONS\n${notes[m.width]}\n\nEducational model; not measured hardware results.\n`;const url=URL.createObjectURL(new Blob([record],{type:'text/plain'}));const a=document.createElement('a');a.href=url;a.download='Astral_TB25_Experiment_00'+(m.width===1?'1':'2')+'_Record.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+selectExperiment(1);
+})();

@@ -1,0 +1,27 @@
+ASTRAL ENGINEERING — TB25 / V02 — VERIFICATION RECORD
+28 November 2026
+
+PASS — Node.js behavioural regression: 23,094 assertions and 4,610 shared
+stimulus vectors; covers all 256 data words, enabled capture, disabled hold,
+asynchronous reset, falling-edge retention, timing, rate and bounded history.
+Independent reference truth table checked at each settled event.
+PASS — JavaScript syntax checks.
+PASS — Headless Chromium in-memory execution of exact self-contained HTML:
+  Both experiments; half/full pulse; reset without clock; signal inspection;
+  binary/hex/decimal input and invalid-input handling; expanded/functional
+  view; run/pause; model frequency restart; bandwidth and requirement
+  warnings; notebook export and per-experiment notes; responsive widths
+  390, 1366 and 1920 pixels; no uncaught JavaScript errors.
+Visual review of desktop screenshots performed. Notebook and, on smaller
+screens, some instruments require vertical scrolling.
+
+PENDING — Actual Verilog compilation and comparison with 4,610 model vectors.
+Icarus Verilog/other RTL simulator not installed in this environment; supplied
+self-checking testbench and vectors have NOT been executed in an RTL simulator.
+PENDING — Direct file:// browser launch on the user's computer. Chromium here
+blocks local-file navigation by administrator policy, so the identical HTML
+was loaded in memory instead. No external assets or network calls are needed.
+PENDING — Synthesis, hardware timing and bandwidth measurement on both FPGA
+boards. The bandwidth figures are theoretical and model-derived only.
+
+V01 original ZIP and directory were not altered.

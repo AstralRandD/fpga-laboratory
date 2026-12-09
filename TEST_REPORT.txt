@@ -1,0 +1,18 @@
+V03 VERIFICATION RECORD — 28 November 2026
+PASS: V02 model regression — 23,094 assertions, 4,610 shared vectors.
+PASS: HDMI model — 15,017 assertions, 2,307 shared RTL comparison vectors.
+      Three source patterns; two complete frames each; all positions, DE,
+      sync widths, addresses, luma, pixel store, restart and step boundaries.
+      Profile clock and payload relationships checked.
+PASS: Chromium (Playwright, completed HTML loaded directly in memory).
+      Link target attributes, single pixel, active/blank boundary, HSYNC,
+      VSYNC, complete frame, RGB/mono canvas sample, all three format rates,
+      run/pause, notebook export, V02 register smoke test, no page errors.
+      No horizontal document overflow at 1440 and 1280 px viewport widths.
+      Screenshot captured and inspected. Vertical scrolling is intentional.
+BLOCKED: browser navigation to local HTTP/file URLs is restricted in this
+         environment. Cross-page link targets checked, not actual navigation.
+PENDING: user acceptance in Windows; independent Verilog simulation (no
+         simulator available); synthesis and physical hardware verification.
+         The supplied RTL testbench has not been compiled or executed here.
+         All bandwidth values are theoretical, not hardware measurements.
