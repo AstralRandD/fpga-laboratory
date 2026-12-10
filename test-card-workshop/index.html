@@ -42,7 +42,7 @@ small{color:var(--muted);line-height:1.5}.sr-only{position:absolute;width:1px;he
 <aside class="card" aria-label="Test card design controls">
  <div class="card-head"><div><p class="eyebrow">01 / DESIGN</p><h2>Test card library</h2></div><span class="pill">720p</span></div>
  <div class="controls">
-  <label class="field"><span>Starting design</span><select id="preset"><option value="classic">Astral classic</option><option value="geometry">Geometry &amp; resolution</option><option value="colour">Colour and greyscale</option><option value="minimal">Minimal reference</option></select></label>
+  <label class="field"><span>Starting design</span><select id="preset"><option value="classic">Astral classic</option><option value="geometry">Geometry &amp; resolution</option><option value="colour">Colour and greyscale</option><option value="minimal">Minimal reference</option><option value="bbc405">BBC-style 405-line monochrome (inspired by Test Card D)</option></select></label>
   <h3>Picture elements</h3>
   <label class="toggle">Resolution grid <input type="checkbox" id="grid" checked></label>
   <label class="toggle">Central circle <input type="checkbox" id="circle" checked></label>
@@ -56,7 +56,7 @@ small{color:var(--muted);line-height:1.5}.sr-only{position:absolute;width:1px;he
   <label class="field"><span>Caption (A–Z, 0–9, spaces and basic punctuation)</span><input id="caption" type="text" value="ASTRAL ENGINEERING" maxlength="24" spellcheck="false"></label>
   <div class="row"><label class="field"><span>Background</span><span class="color-row"><input id="bg" type="color" value="#102848" aria-label="Background colour"><small id="bghex">#102848</small></span></label><label class="field"><span>Drawing colour</span><span class="color-row"><input id="fg" type="color" value="#ffffff" aria-label="Drawing colour"><small id="fghex">#FFFFFF</small></span></label></div>
   <p style="margin:15px 0 8px"><button class="btn" id="reset" type="button">Reset classic design</button></p>
-  <small>Changes update the picture and synthesizable Verilog together. The 1280 × 720 timing comes from the existing Gowin <code>video_top.v</code> project.</small>
+  <small>Changes update the picture and synthesizable Verilog together. The BBC-inspired design is a monochrome tribute to the 405-line Test Card D, displayed within our 720p HDMI raster—not native 405-line timing. The 1280 × 720 timing comes from the existing Gowin <code>video_top.v</code> project.</small>
  </div>
 </aside>
 <section class="workspace" aria-label="Live test card workshop">
@@ -88,7 +88,7 @@ small{color:var(--muted);line-height:1.5}.sr-only{position:absolute;width:1px;he
   </div>
 </section>
 </main>
-<footer class="footer">ASTRAL ENGINEERING · Virtual FPGA Laboratory · First workshop prototype · No internet connection required once saved.</footer>
+<footer class="footer">ASTRAL ENGINEERING · Virtual FPGA Laboratory · V0.2 with BBC D-inspired monochrome design · No internet connection required once saved.</footer>
 <script>
 (function(){
 'use strict';
@@ -142,7 +142,8 @@ const presets={
 classic:defaults,
 geometry:{grid:true,circle:true,cross:true,bars:false,grey:false,lettering:true,pitch:64,radius:245,thick:2,scale:4,caption:'GEOMETRY',bg:'#102848',fg:'#ffffff'},
 colour:{grid:false,circle:false,cross:false,bars:true,grey:true,lettering:true,pitch:64,radius:245,thick:2,scale:4,caption:'COLOUR AND GREYSCALE',bg:'#152c44',fg:'#ffffff'},
-minimal:{grid:false,circle:true,cross:true,bars:false,grey:false,lettering:true,pitch:64,radius:220,thick:2,scale:4,caption:'ASTRAL ENGINEERING',bg:'#102848',fg:'#ffffff'}};
+minimal:{grid:false,circle:true,cross:true,bars:false,grey:false,lettering:true,pitch:64,radius:220,thick:2,scale:4,caption:'ASTRAL ENGINEERING',bg:'#102848',fg:'#ffffff'},
+bbc405:{grid:true,circle:true,cross:false,bars:false,grey:true,lettering:true,pitch:64,radius:235,thick:3,scale:4,caption:'BBC 1 405 LINES',bg:'#777777',fg:'#ffffff'}};
 let scanning=false,raf=0,scanStart=0,verilog='';
 const canvas=el('card'),ctx=canvas.getContext('2d');
 function getState(){
@@ -150,11 +151,146 @@ function getState(){
  for(const k of controls){const node=el(k);state[k]=node.type==='checkbox'?node.checked:node.type==='number'||node.tagName==='SELECT'?Number(node.value):node.value}
  state.radius=Math.max(90,Math.min(310,Math.round(Number(state.radius)||245)));
  state.caption=String(state.caption||'').toUpperCase().replace(/[^A-Z0-9 ./: -]/g,' ').slice(0,24);
+ state.bbcStyle=el('preset').value==='bbc405';
  return state;
 }
 function setState(s){for(const k of controls){const node=el(k);if(node.type==='checkbox')node.checked=!!s[k];else node.value=s[k]}update()}
 function charMask(ch){return (glyph[ch]||glyph[' ']).join('')}
+
+function drawBBCPreview(s){
+ const C={black:'#070707',white:s.fg,mid:s.bg,grey:'#a0a0a0',dark:'#303030'};
+ function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(x,y,w,h)}
+ function disc(cx,cy,r,color){
+   ctx.fillStyle=color;
+   for(let yy=Math.max(0,cy-r);yy<=Math.min(719,cy+r);yy++){
+     const dx=Math.floor(Math.sqrt(Math.max(0,r*r-(yy-cy)*(yy-cy))));
+     ctx.fillRect(cx-dx,yy,2*dx+1,1);
+   }
+ }
+ rect(0,0,1280,720,C.black);
+ rect(160,0,960,720,C.mid);
+ if(s.grid){for(let x=160;x<1120;x+=s.pitch)rect(x,24,s.thick,672,C.white);
+             for(let y=24;y<696;y+=s.pitch)rect(160,y,960,s.thick,C.white)}
+ // The geometry is a BBC Test Card D tribute, not an exact reconstruction.
+ for(let x=160;x<1120;x+=32){const light=((x-160)/32)%2===0;rect(x,0,32,24,light?C.white:C.black);rect(x,696,32,24,light?C.black:C.white)}
+ for(let y=24;y<696;y+=32){const light=((y-24)/32)%2===0;rect(160,y,24,32,light?C.white:C.black);rect(1096,y,24,32,light?C.black:C.white)}
+ // Four diagonal resolution wedges.
+ for(let y=25;y<183;y++){for(let x=180;x<375;x++){
+   const wx=x-160,wy=y,sum=wx+wy;
+   if(wx>=20 && wx<215 && sum>=115 && sum<295){
+     const cc=((sum>>3)&1)?C.black:C.white;
+     rect(x,y,1,1,cc);rect(1280-x-1,y,1,1,cc);
+     rect(x,719-y,1,1,cc);rect(1280-x-1,719-y,1,1,cc);
+   }
+ }}
+ // The black/white bar checks whether display clipping and black level are correct.
+ rect(270,270,105,178,C.black);rect(323,300,3,115,C.white);
+ rect(905,270,105,178,C.white);rect(956,300,3,115,C.black);
+ // Central geometry circle, monochrome resolution gratings and stepped greys.
+ if(s.circle){const r=s.radius;disc(640,352,r+9,C.black);disc(640,352,r+3,C.white);disc(640,352,r-6,C.mid)}
+ rect(506,247,62,199,C.white);rect(712,247,62,199,C.white);
+ for(let band=0;band<5;band++){
+   const y0=247+band*39,period=1<<(band+2);
+   for(let x=506;x<568;x+=period)rect(x,y0,Math.floor(period/2),39,C.black);
+   for(let x=712;x<774;x+=period)rect(x,y0,Math.floor(period/2),39,C.black);
+ }
+ if(s.grey){const shades=['#eeeeee','#c8c8c8','#999999','#666666','#333333','#050505'];
+   for(let i=0;i<6;i++)rect(606,235+i*36,68,36,shades[i])}
+ if(s.cross){rect(639,130,Math.max(1,s.thick),444,C.white);rect(390,351,500,Math.max(1,s.thick),C.white)}
+ // Original-style top rectangular bar and monochrome identity panel.
+ rect(495,58,290,70,C.white);rect(560,86,160,18,C.black);
+ rect(390,620,500,70,C.dark);
+ if(s.bars){const colors=['#ffffff','#ffff00','#00ffff','#00ff00','#ff00ff','#ff0000','#0000ff','#000000'];
+   for(let i=0;i<8;i++)rect(160+i*120,567,120,42,colors[i]);}
+ if(s.lettering && s.caption){const sc=s.scale,x0=Math.floor((WIDTH-s.caption.length*6*sc)/2),y0=639;
+   ctx.fillStyle=s.fg;
+   for(let i=0;i<s.caption.length;i++){const rows=glyph[s.caption[i]]||glyph[' '];
+     for(let row=0;row<7;row++)for(let col=0;col<5;col++)
+       if(rows[row][col]==='1')ctx.fillRect(x0+(i*6+col)*sc,y0+row*sc,sc,sc);
+   }
+ }
+}
+function genBBC(s){
+ // Reuse the existing HDMI-compatible testpattern module and lettering ROM.
+ const base={...s,bbcStyle:false,grid:false,circle:false,cross:false,bars:false,grey:false};
+ let v=genCode(base);
+ v=v.replace('FPGA Test Card Workshop V0.1','FPGA Test Card Workshop V0.2 / BBC-inspired 405-line pattern')
+    .replace('Designed for 1280x720 active area','BBC D-inspired 4:3 panel inside 1280x720 HDMI active area');
+ if(s.lettering && s.caption){
+   v=v.replaceAll("12'd72","12'd639");
+ }
+ const add=[];
+ const p=line=>add.push('    '+line);
+ const black="24'h070707",white="24'h"+colour(s.fg),mid="24'h"+colour(s.bg);
+ p('// 4:3 monochrome motif inside a 16:9 HDMI raster.');
+ p("picture = "+black+";");
+ p("if (x >= 12'd160 && x < 12'd1120) picture = "+mid+";");
+ if(s.grid){
+   p("if (x >= 12'd160 && x < 12'd1120 && y >= 12'd24 && y < 12'd696 &&");
+   p("    (((x - 12'd160) % 12'd"+s.pitch+") < 12'd"+s.thick+" ||");
+   p("     ((y - 12'd24) % 12'd"+s.pitch+") < 12'd"+s.thick+")) picture = "+white+";");
+ }
+ p("// Black-and-white registration checkers along the four edges.");
+ p("if (x >= 12'd160 && x < 12'd1120 && (y < 12'd24 || y >= 12'd696))");
+ p("    picture = ((((x-12'd160)>>5) & 12'd1) ^ (y>=12'd696)) ? "+black+" : "+white+";");
+ p("if ((x>=12'd160 && x<12'd184 || x>=12'd1096 && x<12'd1120) && y>=12'd24 && y<12'd696)");
+ p("    picture = ((((y-12'd24)>>5)&12'd1) ^ (x>=12'd1096)) ? "+black+" : "+white+";");
+ p("// Diagonal corner gratings: spatial detail and alignment checks.");
+ p("if (x>=12'd160 && x<12'd1120 &&");
+ p("    (x<12'd640 ? (x-12'd160) : (12'd1119-x)) >= 12'd20 &&");
+ p("    (x<12'd640 ? (x-12'd160) : (12'd1119-x)) < 12'd215 &&");
+ p("    (y<12'd360 ? y : (12'd719-y)) >= 12'd25 &&");
+ p("    (y<12'd360 ? y : (12'd719-y)) < 12'd183 &&");
+ p("    ((x<12'd640 ? x-12'd160 : 12'd1119-x) + (y<12'd360 ? y : 12'd719-y)) >= 12'd115 &&");
+ p("    ((x<12'd640 ? x-12'd160 : 12'd1119-x) + (y<12'd360 ? y : 12'd719-y)) < 12'd295)");
+ p("    picture = (((((x<12'd640 ? x-12'd160 : 12'd1119-x) + (y<12'd360 ? y : 12'd719-y)) >> 3) & 12'd1) != 0) ? "+black+" : "+white+";");
+ p("if (x>=12'd270 && x<12'd375 && y>=12'd270 && y<12'd448) picture = "+black+";");
+ p("if (x>=12'd323 && x<12'd326 && y>=12'd300 && y<12'd415) picture = "+white+";");
+ p("if (x>=12'd905 && x<12'd1010 && y>=12'd270 && y<12'd448) picture = "+white+";");
+ p("if (x>=12'd956 && x<12'd959 && y>=12'd300 && y<12'd415) picture = "+black+";");
+ if(s.circle){
+   p("// Concentric precision rings around a neutral-grey central disc.");
+   p("if (((x>=12'd640?x-12'd640:12'd640-x)*(x>=12'd640?x-12'd640:12'd640-x)) +");
+   p("    ((y>=12'd352?y-12'd352:12'd352-y)*(y>=12'd352?y-12'd352:12'd352-y)) <= 24'd"+((s.radius+9)**2)+") picture = "+black+";");
+   p("if (((x>=12'd640?x-12'd640:12'd640-x)*(x>=12'd640?x-12'd640:12'd640-x)) +");
+   p("    ((y>=12'd352?y-12'd352:12'd352-y)*(y>=12'd352?y-12'd352:12'd352-y)) <= 24'd"+((s.radius+3)**2)+") picture = "+white+";");
+   p("if (((x>=12'd640?x-12'd640:12'd640-x)*(x>=12'd640?x-12'd640:12'd640-x)) +");
+   p("    ((y>=12'd352?y-12'd352:12'd352-y)*(y>=12'd352?y-12'd352:12'd352-y)) <= 24'd"+((s.radius-6)**2)+") picture = "+mid+";");
+ }
+ // Frequency gratings inside two thin white panels, 5 frequency sections.
+ for(const panel of [506,712]){
+   p("if (x>=12'd"+panel+" && x<12'd"+(panel+62)+" && y>=12'd247 && y<12'd446) picture = "+white+";");
+   for(let band=0;band<5;band++){
+     const y0=247+band*39,period=1<<(band+2);
+     p("if (x>=12'd"+panel+" && x<12'd"+(panel+62)+" && y>=12'd"+y0+" && y<12'd"+(y0+39)+" &&");
+     p("    (((x-12'd"+panel+") & 12'd"+(period-1)+") < 12'd"+Math.floor(period/2)+")) picture = "+black+";");
+   }
+ }
+ if(s.grey){
+   for(let i=0;i<6;i++){
+     const shade=['EEEEEE','C8C8C8','999999','666666','333333','050505'][i],y0=235+i*36;
+     p("if (x>=12'd606 && x<12'd674 && y>=12'd"+y0+" && y<12'd"+(y0+36)+") picture = 24'h"+shade+";");
+   }
+ }
+ if(s.cross){
+   p("if ((x>=12'd639 && x<12'd"+(639+s.thick)+" && y>=12'd130 && y<12'd574) ||");
+   p("    (x>=12'd390 && x<12'd890 && y>=12'd351 && y<12'd"+(351+s.thick)+")) picture = "+white+";");
+ }
+ p("if (x>=12'd495 && x<12'd785 && y>=12'd58 && y<12'd128) picture = "+white+";");
+ p("if (x>=12'd560 && x<12'd720 && y>=12'd86 && y<12'd104) picture = "+black+";");
+ p("if (x>=12'd390 && x<12'd890 && y>=12'd620 && y<12'd690) picture = 24'h303030;");
+ if(s.bars){
+   const cc=['FFFFFF','FFFF00','00FFFF','00FF00','FF00FF','FF0000','0000FF','000000'];
+   for(let i=0;i<8;i++)p("if (x>=12'd"+(160+120*i)+" && x<12'd"+(280+120*i)+" && y>=12'd567 && y<12'd609) picture = 24'h"+cc[i]+";");
+ }
+ const needle="always @* begin\n    picture = 24'h"+colour(s.bg)+";";
+ if(!v.includes(needle)) throw new Error("BBC generator failed to locate base RTL");
+ v=v.replace(needle,"always @* begin\n"+add.join('\n'));
+ return v;
+}
+
 function drawPreview(s){
+ if(s.bbcStyle){drawBBCPreview(s);return}
  ctx.fillStyle=s.bg;ctx.fillRect(0,0,WIDTH,HEIGHT);
  ctx.fillStyle=s.fg;
  if(s.grid){for(let x=0;x<WIDTH;x+=s.pitch)ctx.fillRect(x,0,s.thick,HEIGHT);for(let y=0;y<HEIGHT;y+=s.pitch)ctx.fillRect(0,y,WIDTH,s.thick)}
@@ -178,6 +314,7 @@ function h6(n){return Math.round(n).toString(16).padStart(6,'0').toUpperCase()}
 function colour(hex){return hex.replace('#','').toUpperCase()}
 function quote(t){return t.replace(/[^A-Z0-9 ./: -]/g,' ')}
 function genCode(s){
+ if(s.bbcStyle)return genBBC(s);
  const out=[];const add=t=>out.push(t);
  add('// Astral Engineering / FPGA Test Card Workshop V0.1');
  add('// Generated design: '+quote(s.caption));
