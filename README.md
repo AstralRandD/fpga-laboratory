@@ -12,3 +12,7 @@ V03 contains an interactive D-type flip-flop, an eight-bit register and a virtua
 - `README.txt` and `TEST_REPORT.txt` preserve the original V03 instructions and test record.
 
 Regenerate the browser pages with `node build.js` and `node build_hdmi.js`. Run the JavaScript tests with `node tests/test_model.js` and `node tests/test_hdmi.js`.
+
+## FPGA Test Card Workshop (new)
+
+[Open the interactive Test Card Workshop](https://astralrandd.github.io/fpga-laboratory/test-card-workshop/) — design a 720p card, inspect the preview and generate a drop-in Tang Primer 20K `testpattern.v` file automatically. Source and usage notes are in [`test-card-workshop/`](test-card-workshop/).
