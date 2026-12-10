@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#081421">
+<title>Astral FPGA Test Card Workshop</title>
+<style>
+:root{--bg:#07131f;--panel:#0f2233;--panel2:#142b3e;--stroke:#2c4658;--text:#e9f2f5;--muted:#9aafbd;--cyan:#69deec;--amber:#f4c674;--red:#ea867b}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 75% -10%,#18344b 0%,#07131f 48%);color:var(--text);font-family:Segoe UI,Inter,Arial,sans-serif}
+header{border-bottom:1px solid #2d4555;padding:23px max(24px,calc((100vw - 1540px)/2));display:flex;align-items:center;justify-content:space-between;gap:20px;background:#081622bb}
+.logo{font:700 12px Consolas,monospace;letter-spacing:.24em;color:var(--cyan);margin-bottom:8px}.title{font-family:Georgia,serif;font-size:clamp(25px,3vw,42px);letter-spacing:.01em;margin:0}.subtitle{margin:8px 0 0;color:var(--muted);font-size:14px}.tag{color:var(--amber);border:1px solid #6d5a40;background:#2a281f;border-radius:60px;padding:10px 14px;font-size:12px;font-weight:700;white-space:nowrap}
+main{max-width:1540px;margin:0 auto;padding:24px;display:grid;grid-template-columns:340px minmax(0,1fr);gap:22px;align-items:start}
+.card{border:1px solid var(--stroke);background:linear-gradient(160deg,#102536,#0b1c2b);border-radius:14px;box-shadow:0 12px 35px #0002;overflow:hidden}
+.card h2{font-size:16px;margin:0;font-weight:700}.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;border-bottom:1px solid var(--stroke)}
+.eyebrow{font-size:10px;font-weight:800;color:var(--amber);letter-spacing:.17em;text-transform:uppercase;margin:0 0 5px}
+.controls{padding:16px 20px}.controls h3{font-size:11px;text-transform:uppercase;color:var(--cyan);letter-spacing:.14em;margin:22px 0 12px}.controls h3:first-child{margin-top:6px}
+label{color:#d6e1e7;font-size:13px}select,input[type=text],input[type=number]{width:100%;border:1px solid #456075;border-radius:8px;padding:10px 11px;background:#081624;color:#f0f8fa;font:inherit;font-size:13px;outline-offset:2px}input[type=number]{padding:8px}select:focus,input:focus,button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.field{display:block;margin-bottom:12px}.field span{display:block;margin-bottom:7px;font-size:12px;font-weight:650;color:#b9c9d2}
+.toggle{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #244052;cursor:pointer}.toggle:last-child{border:0}.toggle input{width:17px;height:17px;accent-color:#5ad0da}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.color-row{display:flex;gap:9px;align-items:center}.color-row input{width:50px;height:37px;border:1px solid #4a6472;border-radius:7px;background:transparent;cursor:pointer}
+.workspace{min-width:0;display:grid;gap:22px}.screen-wrap{padding:20px}.tv-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 15px}.meta{color:var(--muted);font-family:Consolas,monospace;font-size:11px}
+.display{position:relative;aspect-ratio:16/9;overflow:hidden;border:11px solid #050b11;border-radius:12px;background:#102848;box-shadow:0 0 0 1px #45606d,0 15px 30px #0005}
+.display canvas{display:block;width:100%;height:100%;image-rendering:auto}.scan{pointer-events:none;position:absolute;height:2px;width:100%;top:0;left:0;background:#f8cf7e;box-shadow:0 0 13px 3px #ffd27788;opacity:0}.scan.active{opacity:1}
+.footline{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;margin-top:15px;color:var(--muted);font:12px Consolas,monospace}
+.status{color:#8ce0c0}.btn{cursor:pointer;border:1px solid #51697b;background:#1b3546;color:#eef7f8;border-radius:8px;padding:10px 13px;font-weight:700;font-size:12px;transition:background .15s,transform .15s}.btn:hover{background:#2d4a5f;transform:translateY(-1px)}.btn.primary{background:#087f87;border-color:#51d4d9;color:#fff}.btn.primary:hover{background:#0b9ba3}.btn.amber{background:#735323;border-color:#dfb264}.btn:disabled{opacity:.6;cursor:default}
+.actions{display:flex;flex-wrap:wrap;gap:9px}.work-bottom{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:22px}.code{min-width:0}.code pre{margin:0;padding:17px 20px;background:#06121c;color:#cae8e5;font:12px/1.52 Consolas,"Courier New",monospace;min-height:320px;max-height:490px;overflow:auto;tab-size:2;white-space:pre}
+.copymsg{font-size:11px;color:var(--cyan);min-height:17px;margin-top:10px}.notes{padding:18px 18px 10px}.notes p{font-size:13px;color:#bbcad3;line-height:1.65}.notes strong{color:#f0f7f7}.notes .block{border-left:3px solid #e4b66f;padding-left:12px;margin:13px 0}.notes code{font:12px Consolas,monospace;color:#a5ebed}
+.footer{max-width:1540px;margin:0 auto 34px;padding:5px 24px;color:#8198a9;font-size:12px}.pill{font:11px Consolas,monospace;color:#94dedd;border:1px solid #31656a;border-radius:20px;padding:5px 9px}
+small{color:var(--muted);line-height:1.5}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+@media(max-width:1100px){main{grid-template-columns:290px minmax(0,1fr)}.work-bottom{grid-template-columns:1fr}.notes{padding:18px}}
+@media(max-width:750px){header{padding:20px;align-items:flex-start;flex-direction:column}main{grid-template-columns:1fr;padding:14px}.tag{display:none}.screen-wrap{padding:13px}.display{border-width:7px}.card-head{padding:15px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div><div class="logo">ASTRAL ENGINEERING / AARDUARK PROJECT</div><h1 class="title">FPGA Test Card Workshop</h1><p class="subtitle">Design the picture. Inspect the raster. Generate real Verilog for the Tang Primer 20K.</p></div>
+  <span class="tag">EXPERIMENTAL LABORATORY · V0.1</span>
+</header>
+<main>
+<aside class="card" aria-label="Test card design controls">
+ <div class="card-head"><div><p class="eyebrow">01 / DESIGN</p><h2>Test card library</h2></div><span class="pill">720p</span></div>
+ <div class="controls">
+  <label class="field"><span>Starting design</span><select id="preset"><option value="classic">Astral classic</option><option value="geometry">Geometry &amp; resolution</option><option value="colour">Colour and greyscale</option><option value="minimal">Minimal reference</option></select></label>
+  <h3>Picture elements</h3>
+  <label class="toggle">Resolution grid <input type="checkbox" id="grid" checked></label>
+  <label class="toggle">Central circle <input type="checkbox" id="circle" checked></label>
+  <label class="toggle">Centre crosshair <input type="checkbox" id="cross" checked></label>
+  <label class="toggle">Colour bars <input type="checkbox" id="bars" checked></label>
+  <label class="toggle">Eight-step greyscale <input type="checkbox" id="grey" checked></label>
+  <label class="toggle">Engineering lettering <input type="checkbox" id="lettering" checked></label>
+  <h3>Geometry &amp; appearance</h3>
+  <div class="row"><label class="field"><span>Grid pitch (pixels)</span><select id="pitch"><option>32</option><option selected>64</option><option>128</option></select></label><label class="field"><span>Circle radius (pixels)</span><input type="number" id="radius" min="90" max="310" step="10" value="245"></label></div>
+  <div class="row"><label class="field"><span>Line thickness</span><select id="thick"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></label><label class="field"><span>Letter scale</span><select id="scale"><option>2</option><option selected>4</option><option>8</option></select></label></div>
+  <label class="field"><span>Caption (A–Z, 0–9, spaces and basic punctuation)</span><input id="caption" type="text" value="ASTRAL ENGINEERING" maxlength="24" spellcheck="false"></label>
+  <div class="row"><label class="field"><span>Background</span><span class="color-row"><input id="bg" type="color" value="#102848" aria-label="Background colour"><small id="bghex">#102848</small></span></label><label class="field"><span>Drawing colour</span><span class="color-row"><input id="fg" type="color" value="#ffffff" aria-label="Drawing colour"><small id="fghex">#FFFFFF</small></span></label></div>
+  <p style="margin:15px 0 8px"><button class="btn" id="reset" type="button">Reset classic design</button></p>
+  <small>Changes update the picture and synthesizable Verilog together. The 1280 × 720 timing comes from the existing Gowin <code>video_top.v</code> project.</small>
+ </div>
+</aside>
+<section class="workspace" aria-label="Live test card workshop">
+  <div class="card">
+   <div class="screen-wrap">
+    <div class="tv-head"><div><p class="eyebrow">02 / PICTURE PREVIEW</p><h2>Virtual monitor</h2></div><span class="meta">1280 × 720 · 16:9</span></div>
+    <div class="display"><canvas id="card" width="1280" height="720" aria-label="Live preview of the generated test card"></canvas><div class="scan" id="scanline"></div></div>
+    <div class="footline"><span class="status">● LIVE DESIGN</span><span id="counter">720 active lines · progressive</span><span id="scanLabel">Raster simulation: stopped</span></div>
+    <div class="actions" style="margin-top:16px"><button class="btn amber" id="scanToggle" type="button">▶ Show raster scan</button><button class="btn" id="saveDesign" type="button">Save design (.json)</button></div>
+   </div>
+  </div>
+  <div class="work-bottom">
+    <div class="card code">
+      <div class="card-head"><div><p class="eyebrow">03 / VERILOG GENERATOR</p><h2>Generated <code>testpattern.v</code></h2></div><span class="pill" id="linesBadge">READY</span></div>
+      <div class="actions" style="padding:14px 20px;border-bottom:1px solid #2c4658"><button class="btn primary" id="download" type="button">↓ Download Verilog</button><button class="btn" id="copy" type="button">Copy code</button></div>
+      <pre id="verilog" tabindex="0" aria-label="Automatically generated Verilog source"></pre>
+      <div class="copymsg" id="copymsg" style="padding:0 20px"></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><div><p class="eyebrow">04 / ENGINEERING NOTES</p><h2>From pixels to hardware</h2></div></div>
+      <div class="notes">
+        <div class="block"><strong>Real circuit description</strong><p>Every change regenerates a Verilog module using comparators, counters, colour constants and character glyph logic. No bitmap or external memory is needed.</p></div>
+        <div class="block"><strong>Tang Primer 20K integration</strong><p>The generated file uses the <code>testpattern</code> module and the same port names as the HDMI demonstration. Replace the <code>src/testpattern.v</code> file in a <em>copy</em> of the working Gowin project.</p></div>
+        <div class="block"><strong>Video timing</strong><p>This version draws 1280 × 720 active pixels. The existing <code>video_top.v</code> supplies 1650 × 750 total timing, HDMI transmitter and pixel clock.</p></div>
+        <div class="block"><strong>About the raster scan</strong><p>The moving amber line is a teaching visualisation, not an electrical waveform or a cycle-accurate FPGA simulation.</p></div>
+        <div class="block"><strong>Before programming</strong><p>Re-run synthesis and place-and-route in Gowin. The source is generated automatically, but its timing closure and logic utilisation have <strong>not yet been checked on hardware</strong>.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+<footer class="footer">ASTRAL ENGINEERING · Virtual FPGA Laboratory · First workshop prototype · No internet connection required once saved.</footer>
+<script>
+(function(){
+'use strict';
+const WIDTH=1280,HEIGHT=720;
+const el=id=>document.getElementById(id);
+const controls=['grid','circle','cross','bars','grey','lettering','pitch','radius','thick','scale','caption','bg','fg'];
+const glyph={
+' ':['00000','00000','00000','00000','00000','00000','00000'],
+'A':['01110','10001','10001','11111','10001','10001','10001'],
+'B':['11110','10001','10001','11110','10001','10001','11110'],
+'C':['01111','10000','10000','10000','10000','10000','01111'],
+'D':['11110','10001','10001','10001','10001','10001','11110'],
+'E':['11111','10000','10000','11110','10000','10000','11111'],
+'F':['11111','10000','10000','11110','10000','10000','10000'],
+'G':['01111','10000','10000','10111','10001','10001','01111'],
+'H':['10001','10001','10001','11111','10001','10001','10001'],
+'I':['11111','00100','00100','00100','00100','00100','11111'],
+'J':['00111','00010','00010','00010','10010','10010','01100'],
+'K':['10001','10010','10100','11000','10100','10010','10001'],
+'L':['10000','10000','10000','10000','10000','10000','11111'],
+'M':['10001','11011','10101','10101','10001','10001','10001'],
+'N':['10001','11001','10101','10011','10001','10001','10001'],
+'O':['01110','10001','10001','10001','10001','10001','01110'],
+'P':['11110','10001','10001','11110','10000','10000','10000'],
+'Q':['01110','10001','10001','10001','10101','10010','01101'],
+'R':['11110','10001','10001','11110','10100','10010','10001'],
+'S':['01111','10000','10000','01110','00001','00001','11110'],
+'T':['11111','00100','00100','00100','00100','00100','00100'],
+'U':['10001','10001','10001','10001','10001','10001','01110'],
+'V':['10001','10001','10001','10001','10001','01010','00100'],
+'W':['10001','10001','10001','10101','10101','10101','01010'],
+'X':['10001','10001','01010','00100','01010','10001','10001'],
+'Y':['10001','10001','01010','00100','00100','00100','00100'],
+'Z':['11111','00001','00010','00100','01000','10000','11111'],
+'0':['01110','10001','10011','10101','11001','10001','01110'],
+'1':['00100','01100','00100','00100','00100','00100','01110'],
+'2':['01110','10001','00001','00010','00100','01000','11111'],
+'3':['11110','00001','00001','01110','00001','00001','11110'],
+'4':['00010','00110','01010','10010','11111','00010','00010'],
+'5':['11111','10000','10000','11110','00001','00001','11110'],
+'6':['01110','10000','10000','11110','10001','10001','01110'],
+'7':['11111','00001','00010','00100','01000','01000','01000'],
+'8':['01110','10001','10001','01110','10001','10001','01110'],
+'9':['01110','10001','10001','01111','00001','00001','01110'],
+'-':['00000','00000','00000','11111','00000','00000','00000'],
+'.':['00000','00000','00000','00000','00000','01100','01100'],
+'/':['00001','00001','00010','00100','01000','10000','10000'],
+':':['00000','01100','01100','00000','01100','01100','00000']};
+const defaults={grid:true,circle:true,cross:true,bars:true,grey:true,lettering:true,pitch:64,radius:245,thick:2,scale:4,caption:'ASTRAL ENGINEERING',bg:'#102848',fg:'#ffffff'};
+const presets={
+classic:defaults,
+geometry:{grid:true,circle:true,cross:true,bars:false,grey:false,lettering:true,pitch:64,radius:245,thick:2,scale:4,caption:'GEOMETRY',bg:'#102848',fg:'#ffffff'},
+colour:{grid:false,circle:false,cross:false,bars:true,grey:true,lettering:true,pitch:64,radius:245,thick:2,scale:4,caption:'COLOUR AND GREYSCALE',bg:'#152c44',fg:'#ffffff'},
+minimal:{grid:false,circle:true,cross:true,bars:false,grey:false,lettering:true,pitch:64,radius:220,thick:2,scale:4,caption:'ASTRAL ENGINEERING',bg:'#102848',fg:'#ffffff'}};
+let scanning=false,raf=0,scanStart=0,verilog='';
+const canvas=el('card'),ctx=canvas.getContext('2d');
+function getState(){
+ const state={};
+ for(const k of controls){const node=el(k);state[k]=node.type==='checkbox'?node.checked:node.type==='number'||node.tagName==='SELECT'?Number(node.value):node.value}
+ state.radius=Math.max(90,Math.min(310,Math.round(Number(state.radius)||245)));
+ state.caption=String(state.caption||'').toUpperCase().replace(/[^A-Z0-9 ./: -]/g,' ').slice(0,24);
+ return state;
+}
+function setState(s){for(const k of controls){const node=el(k);if(node.type==='checkbox')node.checked=!!s[k];else node.value=s[k]}update()}
+function charMask(ch){return (glyph[ch]||glyph[' ']).join('')}
+function drawPreview(s){
+ ctx.fillStyle=s.bg;ctx.fillRect(0,0,WIDTH,HEIGHT);
+ ctx.fillStyle=s.fg;
+ if(s.grid){for(let x=0;x<WIDTH;x+=s.pitch)ctx.fillRect(x,0,s.thick,HEIGHT);for(let y=0;y<HEIGHT;y+=s.pitch)ctx.fillRect(0,y,WIDTH,s.thick)}
+ if(s.cross){ctx.fillRect(640-s.thick,0,s.thick*2+1,HEIGHT);ctx.fillRect(0,360-s.thick,WIDTH,s.thick*2+1)}
+ if(s.circle){ // Pixel-geometry ring: exactly the inequality used in the Verilog.
+   const r=s.radius,t=s.thick,inner=(r-t)*(r-t),outer=(r+t)*(r+t);
+   for(let yy=Math.max(0,360-r-t);yy<Math.min(HEIGHT,361+r+t);yy++){
+     let on=false,start=0;
+     for(let xx=Math.max(0,640-r-t);xx<Math.min(WIDTH,641+r+t);xx++){
+       const dx=xx-640,dy=yy-360,d=dx*dx+dy*dy,hit=d>=inner&&d<=outer;
+       if(hit&&!on){start=xx;on=true}
+       if(on&&(!hit||xx===Math.min(WIDTH,641+r+t)-1)){ctx.fillRect(start,yy,xx-start+(hit?1:0),1);on=false}
+     }
+   }
+ }
+ if(s.bars){const col=['#ffffff','#ffff00','#00ffff','#00ff00','#ff00ff','#ff0000','#0000ff','#000000'];for(let i=0;i<8;i++){ctx.fillStyle=col[i];ctx.fillRect(i*160,512,160,99)}}
+ if(s.grey){for(let i=0;i<8;i++){const g=(i*255/7)|0;ctx.fillStyle='rgb('+g+','+g+','+g+')';ctx.fillRect(i*160,620,160,60)}}
+ if(s.lettering && s.caption.length){const scale=s.scale,textWidth=s.caption.length*6*scale;const x0=Math.floor((WIDTH-textWidth)/2),y0=72;ctx.fillStyle=s.fg;for(let i=0;i<s.caption.length;i++){const rows=glyph[s.caption[i]]||glyph[' '];for(let row=0;row<7;row++)for(let col=0;col<5;col++){if(rows[row][col]==='1')ctx.fillRect(x0+(i*6+col)*scale,y0+row*scale,scale,scale)}}}
+}
+function h6(n){return Math.round(n).toString(16).padStart(6,'0').toUpperCase()}
+function colour(hex){return hex.replace('#','').toUpperCase()}
+function quote(t){return t.replace(/[^A-Z0-9 ./: -]/g,' ')}
+function genCode(s){
+ const out=[];const add=t=>out.push(t);
+ add('// Astral Engineering / FPGA Test Card Workshop V0.1');
+ add('// Generated design: '+quote(s.caption));
+ add('// Tang Primer 20K: drop-in module for Sipeed HDMI video_top.v');
+ add('// Designed for 1280x720 active area; HDMI timings are in video_top.v');
+ add('// Preview is illustrative. Synthesize and test before using hardware.');
+ add('// Generated: deterministic logic; no bitmap ROM or external memory.');
+ add('');
+ add('module testpattern(');
+ add('    input I_pxl_clk, input I_rst_n, input [2:0] I_mode,');
+ add('    input [7:0] I_single_r, I_single_g, I_single_b,');
+ add('    input [11:0] I_h_total, I_h_sync, I_h_bporch, I_h_res,');
+ add('    input [11:0] I_v_total, I_v_sync, I_v_bporch, I_v_res,');
+ add('    input I_hs_pol, I_vs_pol,');
+ add('    output O_de, output reg O_hs, output reg O_vs,');
+ add('    output [7:0] O_data_r, O_data_g, O_data_b');
+ add(');');
+ add('// I_mode and I_single_* are retained for drop-in compatibility.');
+ add('reg [11:0] h, v;');
+ add('reg de;');
+ add('reg [23:0] rgb;');
+ add('reg [23:0] picture;');
+ add('assign O_de = de;');
+ add('assign {O_data_r,O_data_g,O_data_b} = rgb;');
+ add('wire active = (h >= (I_h_sync + I_h_bporch)) &&');
+ add('    (h < (I_h_sync + I_h_bporch + I_h_res)) &&');
+ add('    (v >= (I_v_sync + I_v_bporch)) &&');
+ add('    (v < (I_v_sync + I_v_bporch + I_v_res));');
+ add('wire [11:0] x = h - I_h_sync - I_h_bporch;');
+ add('wire [11:0] y = v - I_v_sync - I_v_bporch;');
+ if(s.circle){add('wire [11:0] dx = (x >= 12\'d640) ? x-12\'d640 : 12\'d640-x;');add('wire [11:0] dy = (y >= 12\'d360) ? y-12\'d360 : 12\'d360-y;');add('wire [23:0] dist2 = dx*dx + dy*dy;')}
+ if(s.lettering && s.caption.length){
+  const shift={2:1,4:2,8:3}[s.scale];const textWidth=s.caption.length*6*s.scale;const startX=Math.floor((WIDTH-textWidth)/2);
+  add('// Fixed 5x7 lettering, enlarged with a power-of-two pixel scale.');
+  add('wire [11:0] text_x = (x - 12\'d'+startX+') >> '+shift+';');
+  add('wire [11:0] text_y = (y - 12\'d72) >> '+shift+';');
+  add('reg [34:0] glyph_mask;');
+  add('reg [2:0] glyph_col;');
+  add('reg text_pixel;');
+  add('always @* begin');
+  add('    glyph_mask = 35\'d0; glyph_col = 3\'d0; text_pixel = 1\'b0;');
+  add('    if (x >= 12\'d'+startX+' && y >= 12\'d72 && text_y < 12\'d7) begin');
+  let first=true;
+  for(let i=0;i<s.caption.length;i++){const ch=s.caption[i];if(ch===' ')continue;const mask=BigInt('0b'+charMask(ch)).toString(16).toUpperCase().padStart(9,'0');const at=i*6;add('        '+(first?'if':'else if')+' (text_x >= 12\'d'+at+' && text_x < 12\'d'+(at+5)+') begin');add('            glyph_mask = 35\'h'+mask+';');add('            glyph_col = text_x - 12\'d'+at+';');add('        end');first=false}
+  add('        if (glyph_mask != 35\'d0)');
+  add('            text_pixel = glyph_mask[(6-text_y)*5+(4-glyph_col)];');
+  add('    end');
+  add('end');
+ }
+ add('always @* begin');
+ add('    picture = 24\'h'+colour(s.bg)+';');
+ if(s.grid){add('    if ((x % 12\'d'+s.pitch+') < 12\'d'+s.thick+' || (y % 12\'d'+s.pitch+') < 12\'d'+s.thick+')');add('        picture = 24\'h'+colour(s.fg)+';')}
+ if(s.cross){add('    if ((x >= 12\'d'+(640-s.thick)+' && x <= 12\'d'+(640+s.thick)+') ||');add('        (y >= 12\'d'+(360-s.thick)+' && y <= 12\'d'+(360+s.thick)+'))');add('        picture = 24\'h'+colour(s.fg)+';')}
+ if(s.circle){add('    if (dist2 >= 24\'d'+((s.radius-s.thick)**2)+' && dist2 <= 24\'d'+((s.radius+s.thick)**2)+')');add('        picture = 24\'h'+colour(s.fg)+';')}
+ if(s.bars){const colors=['FFFFFF','FFFF00','00FFFF','00FF00','FF00FF','FF0000','0000FF','000000'];add('    if (y >= 12\'d512 && y < 12\'d611) begin');for(let i=0;i<8;i++)add('        '+(i?'else ':'')+'if (x < 12\'d'+((i+1)*160)+') picture = 24\'h'+colors[i]+';');add('    end')}
+ if(s.grey){add('    if (y >= 12\'d620 && y < 12\'d680) begin');for(let i=0;i<8;i++){const g=Math.floor(i*255/7).toString(16).toUpperCase().padStart(2,'0');add('        '+(i?'else ':'')+'if (x < 12\'d'+((i+1)*160)+') picture = 24\'h'+g+g+g+';')}add('    end')}
+ if(s.lettering && s.caption.length){add('    if (text_pixel) picture = 24\'h'+colour(s.fg)+';')}
+ add('end');
+ add('always @(posedge I_pxl_clk or negedge I_rst_n) begin');
+ add('    if (!I_rst_n) begin');
+ add('        h <= 0; v <= 0; de <= 0; O_hs <= 0; O_vs <= 0; rgb <= 0;');
+ add('    end else begin');
+ add('        de <= active;');
+ add('        O_hs <= I_hs_pol ? (h < I_h_sync) : (h >= I_h_sync);');
+ add('        O_vs <= I_vs_pol ? (v < I_v_sync) : (v >= I_v_sync);');
+ add('        rgb <= active ? picture : 24\'h000000;');
+ add('        if (h == I_h_total-1\'b1) begin');
+ add('            h <= 0;');
+ add('            if (v == I_v_total-1\'b1) v <= 0;');
+ add('            else v <= v + 1\'b1;');
+ add('        end else h <= h + 1\'b1;');
+ add('    end');
+ add('end');
+ add('endmodule');
+ return out.join('\n')+'\n';
+}
+function update(){const s=getState();el('radius').value=s.radius;el('caption').value=s.caption;el('bghex').textContent=s.bg.toUpperCase();el('fghex').textContent=s.fg.toUpperCase();drawPreview(s);verilog=genCode(s);el('verilog').textContent=verilog;el('linesBadge').textContent=verilog.split('\n').length+' LINES';el('copymsg').textContent='Preview and source are synchronised.'}
+function download(name,body,type){const blob=new Blob([body],{type:type||'text/plain;charset=utf-8'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
+controls.forEach(k=>el(k).addEventListener(k==='caption'||k==='radius'||k==='bg'||k==='fg'?'input':'change',update));
+el('preset').addEventListener('change',()=>setState(presets[el('preset').value]));
+el('reset').addEventListener('click',()=>{el('preset').value='classic';setState(defaults)});
+el('download').addEventListener('click',()=>download('testpattern.v',verilog,'text/plain;charset=utf-8'));
+el('saveDesign').addEventListener('click',()=>download('astral-testcard-design.json',JSON.stringify({version:1,lab:'Astral FPGA Test Card Workshop',settings:getState()},null,2)+'\n','application/json'));
+el('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(verilog);el('copymsg').textContent='Verilog copied to clipboard.'}catch(err){const s=document.getSelection(),r=document.createRange();r.selectNodeContents(el('verilog'));s.removeAllRanges();s.addRange(r);el('copymsg').textContent='Clipboard unavailable here. Source selected; press Ctrl+C.'}});
+function animate(now){if(!scanning)return;if(!scanStart)scanStart=now;const phase=((now-scanStart)/5000)%1;el('scanline').style.top=(phase*100).toFixed(2)+'%';el('scanLabel').textContent='Raster display: line '+Math.min(719,Math.floor(phase*720))+' / 719';raf=requestAnimationFrame(animate)}
+el('scanToggle').addEventListener('click',()=>{scanning=!scanning;el('scanline').classList.toggle('active',scanning);el('scanToggle').textContent=scanning?'■ Stop raster scan':'▶ Show raster scan';if(scanning){scanStart=0;raf=requestAnimationFrame(animate)}else{cancelAnimationFrame(raf);el('scanLabel').textContent='Raster simulation: stopped'}});
+update();
+})();
+</script>
+</body>
+</html>
