@@ -286,6 +286,9 @@ function genBBC(s){
  const needle="always @* begin\n    picture = 24'h"+colour(s.bg)+";";
  if(!v.includes(needle)) throw new Error("BBC generator failed to locate base RTL");
  v=v.replace(needle,"always @* begin\n"+add.join('\n'));
+ // Group conditional absolute-distance expressions before multiplication.
+ v=v.replaceAll("x>=12'd640?x-12'd640:12'd640-x", "((x>=12'd640) ? (x-12'd640) : (12'd640-x))");
+ v=v.replaceAll("y>=12'd352?y-12'd352:12'd352-y", "((y>=12'd352) ? (y-12'd352) : (12'd352-y))");
  return v;
 }
 
