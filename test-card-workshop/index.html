@@ -43,7 +43,7 @@ input[type=range]{width:100%;accent-color:#69deec;margin:6px 0 10px}
 <body>
 <header>
   <div><div class="logo">ASTRAL ENGINEERING / AARDUARK PROJECT</div><h1 class="title">FPGA Test Card Workshop</h1><p class="subtitle">Design the picture. Inspect the raster. Generate real Verilog for the Tang Primer 20K.</p></div>
-  <span class="tag">EXPERIMENTAL LABORATORY · V0.3</span>
+  <span class="tag">EXPERIMENTAL LABORATORY · V0.4</span>
 </header>
 <main>
 <aside class="card" aria-label="Test card design controls">
@@ -56,13 +56,13 @@ input[type=range]{width:100%;accent-color:#69deec;margin:6px 0 10px}
     <div id="pictureMessage" class="picture-message" role="status" aria-live="polite">Choose a picture to begin.</div>
     <label class="field"><span>Aspect ratio handling</span><select id="pictureFit"><option value="cover">Fill 4:3 — centre crop, no distortion</option><option value="contain">Show whole image — black borders if needed</option></select></label>
     <div class="row">
-     <label class="field"><span>Picture resolution</span><select id="pictureResolution"><option value="256x192" selected>256 × 192</option></select></label>
+     <label class="field"><span>Picture resolution</span><select id="pictureResolution"><option value="256x192">256 × 192 · original</option><option value="384x288" selected>384 × 288 · sharper</option><option value="512x384">512 × 384 · maximum detail</option></select></label>
      <label class="field"><span>Greyscale levels</span><select id="pictureBits"><option value="1">2 (1-bit)</option><option value="2">4 (2-bit)</option><option value="4" selected>16 (4-bit)</option><option value="8">256 (8-bit)</option></select></label>
     </div>
     <label class="field"><span class="range-label">Brightness <output id="brightnessValue">0</output></span><input type="range" id="pictureBrightness" min="-100" max="100" step="1" value="0"></label>
     <label class="field"><span class="range-label">Contrast <output id="contrastValue">0</output></span><input type="range" id="pictureContrast" min="-100" max="100" step="1" value="0"></label>
     <div id="pictureStats" class="picture-stats">No picture loaded.</div>
-    <p class="picture-help">Full-height 4:3 picture centred in 1280 × 720 HDMI: 960 × 720 active image, with 160-pixel black sidebars. No colour output. Save <strong>both</strong> the Verilog and the matching <code>.mem</code> file.</p>
+    <p class="picture-help">Full-height 4:3 picture centred in 1280 × 720 HDMI: 960 × 720 active image, with 160-pixel black sidebars. No colour output. 384 × 288 at 16 greys is recommended. 512 × 384 uses up to 4 grey levels to fit block RAM. Save <strong>both</strong> the Verilog and the matching <code>.mem</code> file.</p>
   </div>
   <div id="designControls">
   <label class="field"><span>Starting design</span><select id="preset"><option value="classic">Astral classic</option><option value="geometry">Geometry &amp; resolution</option><option value="colour">Colour and greyscale</option><option value="minimal">Minimal reference</option><option value="bbc405">BBC-style 405-line monochrome (inspired by Test Card D)</option></select></label>
@@ -113,7 +113,7 @@ input[type=range]{width:100%;accent-color:#69deec;margin:6px 0 10px}
   </div>
 </section>
 </main>
-<footer class="footer">ASTRAL ENGINEERING · Virtual FPGA Laboratory · V0.3 with full-frame greyscale picture upload · No internet connection required once saved.</footer>
+<footer class="footer">ASTRAL ENGINEERING · Virtual FPGA Laboratory · V0.4 · Adjustable picture resolution up to 512 × 384 · No internet connection required once saved.</footer>
 <script>
 (function(){
 'use strict';
@@ -423,40 +423,48 @@ function genCode(s){
 }
 
  // Picture-upload mode; processing is local and greyscale-only.
- const PWIDTH=256,PHEIGHT=192,PCOUNT=PWIDTH*PHEIGHT;
+ const PROFILE_MAX_BITS={'256x192':8,'384x288':4,'512x384':2};
+ function resolution(){const [width,height]=el('pictureResolution').value.split('x').map(Number);return {width,height}}
+ function syncPictureBits(){
+   const allowed=PROFILE_MAX_BITS[el('pictureResolution').value]||4;
+   for(const option of el('pictureBits').options)option.disabled=Number(option.value)>allowed;
+   if(Number(el('pictureBits').value)>allowed)el('pictureBits').value=String(allowed);
+ }
  const limit=(n,a,b)=>Math.max(a,Math.min(b,n));
  const imageCanvas=document.createElement('canvas');
- imageCanvas.width=PWIDTH;imageCanvas.height=PHEIGHT;
+ imageCanvas.width=256;imageCanvas.height=192;
  const imageCtx=imageCanvas.getContext('2d',{willReadFrequently:true});
  let memoryHex='',uploadedPicture=null;
  function isPictureMode(){return el('workshopMode').value==='picture'}
  function makePicture(){
    if(!uploadedPicture)return null;
+   const {width,height}=resolution();
+   imageCanvas.width=width;imageCanvas.height=height;
    const fit=el('pictureFit').value,bits=Number(el('pictureBits').value);
    const brightness=Number(el('pictureBrightness').value)*255/100;
    const contrast=1+Number(el('pictureContrast').value)/100;
    const iw=uploadedPicture.naturalWidth,ih=uploadedPicture.naturalHeight;
-   const ratio=iw/ih,target=PWIDTH/PHEIGHT;
-   imageCtx.fillStyle='#000';imageCtx.fillRect(0,0,PWIDTH,PHEIGHT);
+   const ratio=iw/ih,target=width/height;
+   imageCtx.fillStyle='#000';imageCtx.fillRect(0,0,width,height);
    if(fit==='cover'){
      let sx=0,sy=0,sw=iw,sh=ih;
      if(ratio>target){sw=ih*target;sx=(iw-sw)/2}
      else{sh=iw/target;sy=(ih-sh)/2}
-     imageCtx.drawImage(uploadedPicture,sx,sy,sw,sh,0,0,PWIDTH,PHEIGHT);
+     imageCtx.drawImage(uploadedPicture,sx,sy,sw,sh,0,0,width,height);
    }else{
-     let w=PWIDTH,h=PHEIGHT;
-     if(ratio>target)h=PWIDTH/ratio;
-     else w=PHEIGHT*ratio;
-     imageCtx.drawImage(uploadedPicture,(PWIDTH-w)/2,(PHEIGHT-h)/2,w,h);
+     let w=width,h=height;
+     if(ratio>target)h=width/ratio;
+     else w=height*ratio;
+     imageCtx.drawImage(uploadedPicture,(width-w)/2,(height-h)/2,w,h);
    }
-   const raw=imageCtx.getImageData(0,0,PWIDTH,PHEIGHT).data;
-   const levels=new Uint8Array(PCOUNT),max=(1<<bits)-1;
-   for(let i=0;i<PCOUNT;i++){
+   const raw=imageCtx.getImageData(0,0,width,height).data;
+   const levels=new Uint8Array(width*height),max=(1<<bits)-1;
+   for(let i=0;i<levels.length;i++){
      const k=i*4;
      const gray=.2126*raw[k]+.7152*raw[k+1]+.0722*raw[k+2];
      levels[i]=Math.round(limit((gray-128)*contrast+128+brightness,0,255)*max/255);
    }
-   return {levels,bits,max,iw,ih};
+   return {levels,bits,max,iw,ih,width,height};
  }
  function previewPicture(p){
    ctx.fillStyle='#000';ctx.fillRect(0,0,WIDTH,HEIGHT);
@@ -467,21 +475,21 @@ function genCode(s){
      ctx.fillText('Full-screen 4:3 greyscale · Tang Primer 20K',640,382);
      ctx.textAlign='start';return;
    }
-   // Pixel-exact 4:15 nearest-neighbour sampling matches FPGA accumulator logic.
+   // Exact nearest-neighbour sampling matches the FPGA phase accumulator for each resolution.
    const out=ctx.createImageData(960,720),pixels=out.data;
    const toGray=Array.from({length:p.max+1},(_,i)=>Math.round(i*255/p.max));
    for(let y=0;y<720;y++){
-     const row=Math.floor(y*4/15)*PWIDTH;
+     const row=Math.floor(y*p.height/720)*p.width;
      for(let x=0;x<960;x++){
-       const g=toGray[p.levels[row+Math.floor(x*4/15)]],a=(y*960+x)*4;
+       const g=toGray[p.levels[row+Math.floor(x*p.width/960)]],a=(y*960+x)*4;
        pixels[a]=g;pixels[a+1]=g;pixels[a+2]=g;pixels[a+3]=255;
      }
    }
    ctx.putImageData(out,160,0);
  }
  function pictureMem(p){
-   const hex=new Array(PCOUNT);
-   for(let i=0;i<PCOUNT;i++)hex[i]=p.levels[i].toString(16).padStart(p.bits===8?2:1,'0');
+   const hex=new Array(p.levels.length);
+   for(let i=0;i<p.levels.length;i++)hex[i]=p.levels[i].toString(16).padStart(p.bits===8?2:1,'0');
    return hex.join('\n')+'\n';
  }
  function pictureCode(p){
@@ -598,6 +606,7 @@ function update(){
  el('radius').value=state.radius;el('caption').value=state.caption;
  el('bghex').textContent=state.bg.toUpperCase();el('fghex').textContent=state.fg.toUpperCase();
  const photo=isPictureMode();
+ syncPictureBits();
  el('pictureControls').hidden=!photo;el('designControls').hidden=photo;
  el('pictureNotes').hidden=!photo;el('downloadMem').hidden=!photo;
  el('saveDesign').disabled=photo;
@@ -611,7 +620,7 @@ function update(){
    el('download').disabled=!p;el('downloadMem').disabled=!p;el('copy').disabled=!p;
    el('linesBadge').textContent=p?((1<<p.bits)+' GREYS'):'NO PICTURE';
    el('pictureStats').textContent=p
-     ? p.iw+' × '+p.ih+' source → 256 × 192 ROM\n'+(1<<p.bits)+' grey levels · '+(PCOUNT*p.bits/8/1024).toFixed(1)+' KiB RAM\n960 × 720 HDMI picture · 160 px black bars each side'
+     ? p.iw+' × '+p.ih+' source → '+p.width+' × '+p.height+' ROM\n'+(1<<p.bits)+' grey levels · '+(p.levels.length*p.bits/8/1024).toFixed(1)+' KiB RAM\n960 × 720 HDMI picture · 160 px black bars each side'
      :'No picture loaded.';
    el('counter').textContent='4:3 greyscale image · 720p HDMI';
    el('copymsg').textContent=p?'Preview and FPGA files match. Download BOTH files.':'Load a picture to generate the FPGA files.';
@@ -629,7 +638,7 @@ controls.forEach(k=>el(k).addEventListener(k==='caption'||k==='radius'||k==='bg'
 el('preset').addEventListener('change',()=>setState(presets[el('preset').value]));
 el('workshopMode').addEventListener('change',update);
 el('pictureFile').addEventListener('change',event=>loadPicture(event.target.files[0]));
-for(const id of ['pictureFit','pictureBits'])el(id).addEventListener('change',update);
+for(const id of ['pictureFit','pictureBits','pictureResolution'])el(id).addEventListener('change',update);
 for(const id of ['pictureBrightness','pictureContrast'])el(id).addEventListener('input',update);
 el('reset').addEventListener('click',()=>{el('preset').value='classic';setState(defaults)});
 el('download').addEventListener('click',()=>{if(!isPictureMode()||uploadedPicture)download('testpattern.v',verilog,'text/plain;charset=utf-8')});
