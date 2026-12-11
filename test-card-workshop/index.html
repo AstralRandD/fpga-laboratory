@@ -593,12 +593,47 @@ function genCode(s){
    finally{URL.revokeObjectURL(url);update()}
  }
 
-function update(){const s=getState();el('radius').value=s.radius;el('caption').value=s.caption;el('bghex').textContent=s.bg.toUpperCase();el('fghex').textContent=s.fg.toUpperCase();drawPreview(s);verilog=genCode(s);el('verilog').textContent=verilog;el('linesBadge').textContent=verilog.split('\n').length+' LINES';el('copymsg').textContent='Preview and source are synchronised.'}
+function update(){
+ const state=getState();
+ el('radius').value=state.radius;el('caption').value=state.caption;
+ el('bghex').textContent=state.bg.toUpperCase();el('fghex').textContent=state.fg.toUpperCase();
+ const photo=isPictureMode();
+ el('pictureControls').hidden=!photo;el('designControls').hidden=photo;
+ el('pictureNotes').hidden=!photo;el('downloadMem').hidden=!photo;
+ el('saveDesign').disabled=photo;
+ el('brightnessValue').textContent=el('pictureBrightness').value;
+ el('contrastValue').textContent=el('pictureContrast').value;
+ if(photo){
+   const p=makePicture();
+   previewPicture(p);
+   verilog=p?pictureCode(p):'// Choose a JPG or PNG to generate the Verilog and picture memory.\n';
+   memoryHex=p?pictureMem(p):'';
+   el('download').disabled=!p;el('downloadMem').disabled=!p;el('copy').disabled=!p;
+   el('linesBadge').textContent=p?((1<<p.bits)+' GREYS'):'NO PICTURE';
+   el('pictureStats').textContent=p
+     ? p.iw+' × '+p.ih+' source → 256 × 192 ROM\n'+(1<<p.bits)+' grey levels · '+(PCOUNT*p.bits/8/1024).toFixed(1)+' KiB RAM\n960 × 720 HDMI picture · 160 px black bars each side'
+     :'No picture loaded.';
+   el('counter').textContent='4:3 greyscale image · 720p HDMI';
+   el('copymsg').textContent=p?'Preview and FPGA files match. Download BOTH files.':'Load a picture to generate the FPGA files.';
+ }else{
+   drawPreview(state);verilog=genCode(state);memoryHex='';
+   el('download').disabled=false;el('copy').disabled=false;
+   el('linesBadge').textContent=verilog.split('\n').length+' LINES';
+   el('counter').textContent='720 active lines · progressive';
+   el('copymsg').textContent='Preview and source are synchronised.';
+ }
+ el('verilog').textContent=verilog;
+}
 function download(name,body,type){const blob=new Blob([body],{type:type||'text/plain;charset=utf-8'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
 controls.forEach(k=>el(k).addEventListener(k==='caption'||k==='radius'||k==='bg'||k==='fg'?'input':'change',update));
 el('preset').addEventListener('change',()=>setState(presets[el('preset').value]));
+el('workshopMode').addEventListener('change',update);
+el('pictureFile').addEventListener('change',event=>loadPicture(event.target.files[0]));
+for(const id of ['pictureFit','pictureBits'])el(id).addEventListener('change',update);
+for(const id of ['pictureBrightness','pictureContrast'])el(id).addEventListener('input',update);
 el('reset').addEventListener('click',()=>{el('preset').value='classic';setState(defaults)});
-el('download').addEventListener('click',()=>download('testpattern.v',verilog,'text/plain;charset=utf-8'));
+el('download').addEventListener('click',()=>{if(!isPictureMode()||uploadedPicture)download('testpattern.v',verilog,'text/plain;charset=utf-8')});
+el('downloadMem').addEventListener('click',()=>{if(isPictureMode()&&uploadedPicture&&memoryHex)download('astral_picture.mem',memoryHex,'text/plain;charset=utf-8')});
 el('saveDesign').addEventListener('click',()=>download('astral-testcard-design.json',JSON.stringify({version:1,lab:'Astral FPGA Test Card Workshop',settings:getState()},null,2)+'\n','application/json'));
 el('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(verilog);el('copymsg').textContent='Verilog copied to clipboard.'}catch(err){const s=document.getSelection(),r=document.createRange();r.selectNodeContents(el('verilog'));s.removeAllRanges();s.addRange(r);el('copymsg').textContent='Clipboard unavailable here. Source selected; press Ctrl+C.'}});
 function animate(now){if(!scanning)return;if(!scanStart)scanStart=now;const phase=((now-scanStart)/5000)%1;el('scanline').style.top=(phase*100).toFixed(2)+'%';el('scanLabel').textContent='Raster display: line '+Math.min(719,Math.floor(phase*720))+' / 719';raf=requestAnimationFrame(animate)}
