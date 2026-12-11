@@ -494,11 +494,22 @@ function genCode(s){
  }
  function pictureCode(p){
    const bits=p.bits,repeat=8/bits;
+   const {width,height}=p;
+   const pixels=width*height,addrBits=width===256?16:width===384?17:18;
+   const xyBits=width===256?8:9;
+   const step=width===256?4:width===384?2:8;
+   const denominator=width===384?5:15;
+   const threshold=denominator-step;
+   const address=width===256
+     ? "{src_y,8'b0} + src_x"
+     : width===384
+       ? "({src_y,8'b0} + {src_y,7'b0}) + src_x"
+       : "{src_y,9'b0} + src_x";
    return [
-     '// Astral Engineering / FPGA Test Card Workshop V0.3',
+     '// Astral Engineering / FPGA Test Card Workshop V0.4',
      '// Full-frame greyscale 4:3 image inside 1280x720 HDMI.',
-     '// Image ROM: 256x192, '+(1<<bits)+' grey levels ('+bits+' bits/pixel).',
-     '// Required companion file: astral_picture.mem (49152 hexadecimal pixels).',
+     '// Image ROM: '+width+'x'+height+', '+(1<<bits)+' grey levels ('+bits+' bits/pixel).',
+     '// Required companion file: astral_picture.mem ('+pixels+' hexadecimal pixels).',
      '// Intended for GW2A-LV18 BSRAM: verify synthesis, mapping and timing.',
      'module testpattern(',
      '    input I_pxl_clk, input I_rst_n, input [2:0] I_mode,',
@@ -518,40 +529,40 @@ function genCode(s){
      'wire [11:0] x = h-hstart, y = v-vstart;',
      "wire in_picture = active && x >= 12'd160 && x < 12'd1120 && y < 12'd720;",
      '',
-     '// Nearest-neighbour exact scaling: 256/960 = 192/720 = 4/15.',
+     '// Nearest-neighbour scaling: '+width+'/960 = '+height+'/720 = '+step+'/'+denominator+'.',
      '// Phase counters avoid division in the pixel-clock path.',
-     'reg [7:0] src_x,src_y;',
+     'reg ['+(xyBits-1)+':0] src_x,src_y;',
      'reg [3:0] phase_x,phase_y;',
      'always @(posedge I_pxl_clk or negedge I_rst_n) begin',
      '  if (!I_rst_n) begin',
-     "    src_x <= 8'd0; phase_x <= 4'd0;",
-     "    src_y <= 8'd0; phase_y <= 4'd0;",
+     "    src_x <= "+xyBits+"'d0; phase_x <= 4'd0;",
+     "    src_y <= "+xyBits+"'d0; phase_y <= 4'd0;",
      '  end else begin',
      "    if (h == hstart + 12'd159) begin",
-     "      src_x <= 8'd0; phase_x <= 4'd0;",
+     "      src_x <= "+xyBits+"'d0; phase_x <= 4'd0;",
      '    end else if (in_picture) begin',
-     "      if (phase_x >= 4'd11) begin",
-     "        phase_x <= phase_x - 4'd11;",
+     "      if (phase_x >= 4'd"+threshold+") begin",
+     "        phase_x <= phase_x - 4'd"+threshold+";",
      "        src_x <= src_x + 1'b1;",
-     "      end else phase_x <= phase_x + 4'd4;",
+     "      end else phase_x <= phase_x + 4'd"+step+";",
      '    end',
      "    if (h == I_h_total - 1'b1) begin",
      "      if (v == vstart - 1'b1) begin",
-     "        src_y <= 8'd0; phase_y <= 4'd0;",
+     "        src_y <= "+xyBits+"'d0; phase_y <= 4'd0;",
      "      end else if (v >= vstart && v < vstart + 12'd719) begin",
-     "        if (phase_y >= 4'd11) begin",
-     "          phase_y <= phase_y - 4'd11;",
+     "        if (phase_y >= 4'd"+threshold+") begin",
+     "          phase_y <= phase_y - 4'd"+threshold+";",
      "          src_y <= src_y + 1'b1;",
-     "        end else phase_y <= phase_y + 4'd4;",
+     "        end else phase_y <= phase_y + 4'd"+step+";",
      '      end',
      '    end',
      '  end',
      'end',
      '',
      '// Synchronous ROM read infers block ROM in Gowin-compatible synthesis.',
-     'reg ['+(bits-1)+':0] picture_rom [0:49151] /* synthesis syn_romstyle = "block_rom" */;',
+     'reg ['+(bits-1)+':0] picture_rom [0:'+(pixels-1)+'] /* synthesis syn_romstyle = "block_rom" */;',
      'initial $readmemh("astral_picture.mem", picture_rom);',
-     "wire [15:0] read_addr = in_picture ? ({src_y,8'b0} + {8'b0,src_x}) : 16'd0;",
+     "wire ["+(addrBits-1)+":0] read_addr = in_picture ? ("+address+") : "+addrBits+"'d0;",
      'reg ['+(bits-1)+':0] pixel_q;',
      'always @(posedge I_pxl_clk) pixel_q <= picture_rom[read_addr];',
      'wire [7:0] pixel_gray = {'+repeat+'{pixel_q}};',
