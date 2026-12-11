@@ -421,6 +421,178 @@ function genCode(s){
  add('endmodule');
  return out.join('\n')+'\n';
 }
+
+ // Picture-upload mode; processing is local and greyscale-only.
+ const PWIDTH=256,PHEIGHT=192,PCOUNT=PWIDTH*PHEIGHT;
+ const limit=(n,a,b)=>Math.max(a,Math.min(b,n));
+ const imageCanvas=document.createElement('canvas');
+ imageCanvas.width=PWIDTH;imageCanvas.height=PHEIGHT;
+ const imageCtx=imageCanvas.getContext('2d',{willReadFrequently:true});
+ let memoryHex='',uploadedPicture=null;
+ function isPictureMode(){return el('workshopMode').value==='picture'}
+ function makePicture(){
+   if(!uploadedPicture)return null;
+   const fit=el('pictureFit').value,bits=Number(el('pictureBits').value);
+   const brightness=Number(el('pictureBrightness').value)*255/100;
+   const contrast=1+Number(el('pictureContrast').value)/100;
+   const iw=uploadedPicture.naturalWidth,ih=uploadedPicture.naturalHeight;
+   const ratio=iw/ih,target=PWIDTH/PHEIGHT;
+   imageCtx.fillStyle='#000';imageCtx.fillRect(0,0,PWIDTH,PHEIGHT);
+   if(fit==='cover'){
+     let sx=0,sy=0,sw=iw,sh=ih;
+     if(ratio>target){sw=ih*target;sx=(iw-sw)/2}
+     else{sh=iw/target;sy=(ih-sh)/2}
+     imageCtx.drawImage(uploadedPicture,sx,sy,sw,sh,0,0,PWIDTH,PHEIGHT);
+   }else{
+     let w=PWIDTH,h=PHEIGHT;
+     if(ratio>target)h=PWIDTH/ratio;
+     else w=PHEIGHT*ratio;
+     imageCtx.drawImage(uploadedPicture,(PWIDTH-w)/2,(PHEIGHT-h)/2,w,h);
+   }
+   const raw=imageCtx.getImageData(0,0,PWIDTH,PHEIGHT).data;
+   const levels=new Uint8Array(PCOUNT),max=(1<<bits)-1;
+   for(let i=0;i<PCOUNT;i++){
+     const k=i*4;
+     const gray=.2126*raw[k]+.7152*raw[k+1]+.0722*raw[k+2];
+     levels[i]=Math.round(limit((gray-128)*contrast+128+brightness,0,255)*max/255);
+   }
+   return {levels,bits,max,iw,ih};
+ }
+ function previewPicture(p){
+   ctx.fillStyle='#000';ctx.fillRect(0,0,WIDTH,HEIGHT);
+   if(!p){
+     ctx.fillStyle='#d5e6ed';ctx.textAlign='center';ctx.font='30px Segoe UI, sans-serif';
+     ctx.fillText('Choose a JPEG or PNG to preview',640,340);
+     ctx.fillStyle='#90b5c2';ctx.font='19px Segoe UI, sans-serif';
+     ctx.fillText('Full-screen 4:3 greyscale · Tang Primer 20K',640,382);
+     ctx.textAlign='start';return;
+   }
+   // Pixel-exact 4:15 nearest-neighbour sampling matches FPGA accumulator logic.
+   const out=ctx.createImageData(960,720),pixels=out.data;
+   const toGray=Array.from({length:p.max+1},(_,i)=>Math.round(i*255/p.max));
+   for(let y=0;y<720;y++){
+     const row=Math.floor(y*4/15)*PWIDTH;
+     for(let x=0;x<960;x++){
+       const g=toGray[p.levels[row+Math.floor(x*4/15)]],a=(y*960+x)*4;
+       pixels[a]=g;pixels[a+1]=g;pixels[a+2]=g;pixels[a+3]=255;
+     }
+   }
+   ctx.putImageData(out,160,0);
+ }
+ function pictureMem(p){
+   const hex=new Array(PCOUNT);
+   for(let i=0;i<PCOUNT;i++)hex[i]=p.levels[i].toString(16).padStart(p.bits===8?2:1,'0');
+   return hex.join('\n')+'\n';
+ }
+ function pictureCode(p){
+   const bits=p.bits,repeat=8/bits;
+   return [
+     '// Astral Engineering / FPGA Test Card Workshop V0.3',
+     '// Full-frame greyscale 4:3 image inside 1280x720 HDMI.',
+     '// Image ROM: 256x192, '+(1<<bits)+' grey levels ('+bits+' bits/pixel).',
+     '// Required companion file: astral_picture.mem (49152 hexadecimal pixels).',
+     '// Intended for GW2A-LV18 BSRAM: verify synthesis, mapping and timing.',
+     'module testpattern(',
+     '    input I_pxl_clk, input I_rst_n, input [2:0] I_mode,',
+     '    input [7:0] I_single_r, I_single_g, I_single_b,',
+     '    input [11:0] I_h_total, I_h_sync, I_h_bporch, I_h_res,',
+     '    input [11:0] I_v_total, I_v_sync, I_v_bporch, I_v_res,',
+     '    input I_hs_pol, I_vs_pol,',
+     '    output reg O_de, output reg O_hs, output reg O_vs,',
+     '    output [7:0] O_data_r, O_data_g, O_data_b',
+     ');',
+     '// Port interface is identical to Sipeed HDMI video_top.v.',
+     'reg [11:0] h,v;',
+     'wire [11:0] hstart = I_h_sync + I_h_bporch;',
+     'wire [11:0] vstart = I_v_sync + I_v_bporch;',
+     'wire active = (h >= hstart) && (h < hstart+I_h_res) &&',
+     '              (v >= vstart) && (v < vstart+I_v_res);',
+     'wire [11:0] x = h-hstart, y = v-vstart;',
+     "wire in_picture = active && x >= 12'd160 && x < 12'd1120 && y < 12'd720;",
+     '',
+     '// Nearest-neighbour exact scaling: 256/960 = 192/720 = 4/15.',
+     '// Phase counters avoid division in the pixel-clock path.',
+     'reg [7:0] src_x,src_y;',
+     'reg [3:0] phase_x,phase_y;',
+     'always @(posedge I_pxl_clk or negedge I_rst_n) begin',
+     '  if (!I_rst_n) begin',
+     "    src_x <= 8'd0; phase_x <= 4'd0;",
+     "    src_y <= 8'd0; phase_y <= 4'd0;",
+     '  end else begin',
+     "    if (h == hstart + 12'd159) begin",
+     "      src_x <= 8'd0; phase_x <= 4'd0;",
+     '    end else if (in_picture) begin',
+     "      if (phase_x >= 4'd11) begin",
+     "        phase_x <= phase_x - 4'd11;",
+     "        src_x <= src_x + 1'b1;",
+     "      end else phase_x <= phase_x + 4'd4;",
+     '    end',
+     "    if (h == I_h_total - 1'b1) begin",
+     "      if (v == vstart - 1'b1) begin",
+     "        src_y <= 8'd0; phase_y <= 4'd0;",
+     "      end else if (v >= vstart && v < vstart + 12'd719) begin",
+     "        if (phase_y >= 4'd11) begin",
+     "          phase_y <= phase_y - 4'd11;",
+     "          src_y <= src_y + 1'b1;",
+     "        end else phase_y <= phase_y + 4'd4;",
+     '      end',
+     '    end',
+     '  end',
+     'end',
+     '',
+     '// Synchronous ROM read infers block ROM in Gowin-compatible synthesis.',
+     'reg ['+(bits-1)+':0] picture_rom [0:49151] /* synthesis syn_romstyle = "block_rom" */;',
+     'initial $readmemh("astral_picture.mem", picture_rom);',
+     "wire [15:0] read_addr = in_picture ? ({src_y,8'b0} + {8'b0,src_x}) : 16'd0;",
+     'reg ['+(bits-1)+':0] pixel_q;',
+     'always @(posedge I_pxl_clk) pixel_q <= picture_rom[read_addr];',
+     'wire [7:0] pixel_gray = {'+repeat+'{pixel_q}};',
+     '',
+     '// Delay control signals to match the synchronous ROM data.',
+     'reg de_d,picture_d,hs_d,vs_d;',
+     'reg [23:0] rgb;',
+     'assign {O_data_r,O_data_g,O_data_b} = rgb;',
+     'always @(posedge I_pxl_clk or negedge I_rst_n) begin',
+     '  if (!I_rst_n) begin',
+     '    h<=0;v<=0;O_de<=0;O_hs<=0;O_vs<=0;',
+     '    de_d<=0;picture_d<=0;hs_d<=0;vs_d<=0;rgb<=0;',
+     '  end else begin',
+     '    de_d <= active;',
+     '    picture_d <= in_picture;',
+     '    hs_d <= I_hs_pol ? (h < I_h_sync) : (h >= I_h_sync);',
+     '    vs_d <= I_vs_pol ? (v < I_v_sync) : (v >= I_v_sync);',
+     '    O_de <= de_d; O_hs <= hs_d; O_vs <= vs_d;',
+     "    rgb <= (de_d && picture_d) ? {3{pixel_gray}} : 24'h000000;",
+     "    if (h == I_h_total-1'b1) begin",
+     '      h <= 0;',
+     "      if (v == I_v_total-1'b1) v <= 0;",
+     "      else v <= v+1'b1;",
+     "    end else h <= h+1'b1;",
+     '  end',
+     'end',
+     'endmodule',
+     ''
+   ].join('\n');
+ }
+ async function loadPicture(file){
+   if(!file){uploadedPicture=null;el('pictureMessage').textContent='Choose a picture to begin.';update();return}
+   if(!/\.(jpe?g|png)$/i.test(file.name)||!['image/jpeg','image/png',''].includes(file.type)){
+     uploadedPicture=null;el('pictureMessage').textContent='Please choose a JPG or PNG picture.';update();return;
+   }
+   if(file.size>20*1024*1024){
+     uploadedPicture=null;el('pictureMessage').textContent='Picture exceeds 20 MB; use a smaller JPG or PNG.';update();return;
+   }
+   const url=URL.createObjectURL(file);
+   try{
+     const img=new Image();
+     await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error('Image could not be decoded.'));img.src=url});
+     if(!img.naturalWidth||!img.naturalHeight||img.naturalWidth*img.naturalHeight>32000000)throw new Error('Image too large (32 megapixel limit).');
+     uploadedPicture=img;
+     el('pictureMessage').textContent='Loaded '+file.name+' — '+img.naturalWidth+' × '+img.naturalHeight+'. Processed locally.';
+   }catch(err){uploadedPicture=null;el('pictureMessage').textContent=err.message||'Could not read image.'}
+   finally{URL.revokeObjectURL(url);update()}
+ }
+
 function update(){const s=getState();el('radius').value=s.radius;el('caption').value=s.caption;el('bghex').textContent=s.bg.toUpperCase();el('fghex').textContent=s.fg.toUpperCase();drawPreview(s);verilog=genCode(s);el('verilog').textContent=verilog;el('linesBadge').textContent=verilog.split('\n').length+' LINES';el('copymsg').textContent='Preview and source are synchronised.'}
 function download(name,body,type){const blob=new Blob([body],{type:type||'text/plain;charset=utf-8'});const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1500)}
 controls.forEach(k=>el(k).addEventListener(k==='caption'||k==='radius'||k==='bg'||k==='fg'?'input':'change',update));
