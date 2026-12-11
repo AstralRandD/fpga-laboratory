@@ -102,12 +102,12 @@ input[type=range]{width:100%;accent-color:#69deec;margin:6px 0 10px}
     <div class="card">
       <div class="card-head"><div><p class="eyebrow">04 / ENGINEERING NOTES</p><h2>From pixels to hardware</h2></div></div>
       <div class="notes">
-        <div class="block"><strong>Real circuit description</strong><p>Every change regenerates a Verilog module using comparators, counters, colour constants and character glyph logic. No bitmap or external memory is needed.</p></div>
+        <div class="block"><strong>Real circuit description</strong><p>In Test Card Designer mode, edits regenerate Verilog with geometry and lettering logic; no bitmap file is required. Picture Upload mode uses an internal FPGA greyscale ROM and its separate memory file.</p></div>
         <div class="block"><strong>Tang Primer 20K integration</strong><p>The generated file uses the <code>testpattern</code> module and the same port names as the HDMI demonstration. Replace the <code>src/testpattern.v</code> file in a <em>copy</em> of the working Gowin project.</p></div>
         <div class="block"><strong>Video timing</strong><p>This version draws 1280 × 720 active pixels. The existing <code>video_top.v</code> supplies 1650 × 750 total timing, HDMI transmitter and pixel clock.</p></div>
         <div class="block"><strong>About the raster scan</strong><p>The moving amber line is a teaching visualisation, not an electrical waveform or a cycle-accurate FPGA simulation.</p></div>
         <div class="block" id="pictureNotes" hidden><strong>Picture upload / memory</strong><p>Download <code>testpattern.v</code> and <code>astral_picture.mem</code>. Replace the existing <code>src/testpattern.v</code> in a <em>copy</em> of the working HDMI project. Put the <code>.mem</code> file alongside the Gowin project <code>.gprj</code> file (and add it to project sources if needed). If Gowin reports it cannot find the file, check its working directory and ROM file path. The generated synchronous ROM is intended for internal block RAM, but synthesis, mapping, timing and hardware behaviour must be checked in Gowin. Uploaded images are processed locally.</p></div>
-         <div class="block"><strong>Before programming</strong><p>Re-run synthesis and place-and-route in Gowin. The source is generated automatically, but its timing closure and logic utilisation have <strong>not yet been checked on hardware</strong>.</p></div>
+         <div class="block"><strong>Before programming</strong><p>Re-run synthesis and place-and-route in Gowin. The source is generated automatically. The BBC-inspired test card has been displayed on hardware, but <strong>the new picture-ROM mode has not yet been synthesized or checked on hardware</strong>.</p></div>
       </div>
     </div>
   </div>
