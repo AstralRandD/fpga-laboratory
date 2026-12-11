@@ -28,6 +28,13 @@ label{color:#d6e1e7;font-size:13px}select,input[type=text],input[type=number]{wi
 .copymsg{font-size:11px;color:var(--cyan);min-height:17px;margin-top:10px}.notes{padding:18px 18px 10px}.notes p{font-size:13px;color:#bbcad3;line-height:1.65}.notes strong{color:#f0f7f7}.notes .block{border-left:3px solid #e4b66f;padding-left:12px;margin:13px 0}.notes code{font:12px Consolas,monospace;color:#a5ebed}
 .footer{max-width:1540px;margin:0 auto 34px;padding:5px 24px;color:#8198a9;font-size:12px}.pill{font:11px Consolas,monospace;color:#94dedd;border:1px solid #31656a;border-radius:20px;padding:5px 9px}
 small{color:var(--muted);line-height:1.5}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+[hidden]{display:none!important}
+.picture-help{font-size:12px;line-height:1.55;color:var(--muted);margin:8px 0 16px}
+.picture-message{font-size:12px;color:var(--cyan);line-height:1.5;margin:8px 0 15px;min-height:18px}
+input[type=file]{display:block;width:100%;border:1px dashed #517485;border-radius:9px;background:#0a1d2d;color:var(--text);padding:12px;font-size:12px;max-width:100%}
+input[type=range]{width:100%;accent-color:#69deec;margin:6px 0 10px}
+.range-label{display:flex;justify-content:space-between;gap:9px}.range-label output{color:var(--amber);font:12px Consolas,monospace}
+.picture-stats{font:12px/1.7 Consolas,monospace;color:#a8c9d0;background:#0a1a28;border-radius:8px;border:1px solid #254355;padding:11px 13px;white-space:pre-line}
 @media(max-width:1100px){main{grid-template-columns:290px minmax(0,1fr)}.work-bottom{grid-template-columns:1fr}.notes{padding:18px}}
 @media(max-width:750px){header{padding:20px;align-items:flex-start;flex-direction:column}main{grid-template-columns:1fr;padding:14px}.tag{display:none}.screen-wrap{padding:13px}.display{border-width:7px}.card-head{padding:15px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto;transition:none!important}}
@@ -36,12 +43,28 @@ small{color:var(--muted);line-height:1.5}.sr-only{position:absolute;width:1px;he
 <body>
 <header>
   <div><div class="logo">ASTRAL ENGINEERING / AARDUARK PROJECT</div><h1 class="title">FPGA Test Card Workshop</h1><p class="subtitle">Design the picture. Inspect the raster. Generate real Verilog for the Tang Primer 20K.</p></div>
-  <span class="tag">EXPERIMENTAL LABORATORY · V0.1</span>
+  <span class="tag">EXPERIMENTAL LABORATORY · V0.3</span>
 </header>
 <main>
 <aside class="card" aria-label="Test card design controls">
  <div class="card-head"><div><p class="eyebrow">01 / DESIGN</p><h2>Test card library</h2></div><span class="pill">720p</span></div>
  <div class="controls">
+  <label class="field"><span>Workshop mode</span><select id="workshopMode"><option value="design">Test card designer</option><option value="picture">Picture upload (greyscale only)</option></select></label>
+  <div id="pictureControls" hidden>
+    <h3>Picture source</h3>
+    <label class="field"><span>Choose a JPEG or PNG (processed on this computer)</span><input id="pictureFile" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png"></label>
+    <div id="pictureMessage" class="picture-message" role="status" aria-live="polite">Choose a picture to begin.</div>
+    <label class="field"><span>Aspect ratio handling</span><select id="pictureFit"><option value="cover">Fill 4:3 — centre crop, no distortion</option><option value="contain">Show whole image — black borders if needed</option></select></label>
+    <div class="row">
+     <label class="field"><span>Picture resolution</span><select id="pictureResolution"><option value="256x192" selected>256 × 192</option></select></label>
+     <label class="field"><span>Greyscale levels</span><select id="pictureBits"><option value="1">2 (1-bit)</option><option value="2">4 (2-bit)</option><option value="4" selected>16 (4-bit)</option><option value="8">256 (8-bit)</option></select></label>
+    </div>
+    <label class="field"><span class="range-label">Brightness <output id="brightnessValue">0</output></span><input type="range" id="pictureBrightness" min="-100" max="100" step="1" value="0"></label>
+    <label class="field"><span class="range-label">Contrast <output id="contrastValue">0</output></span><input type="range" id="pictureContrast" min="-100" max="100" step="1" value="0"></label>
+    <div id="pictureStats" class="picture-stats">No picture loaded.</div>
+    <p class="picture-help">Full-height 4:3 picture centred in 1280 × 720 HDMI: 960 × 720 active image, with 160-pixel black sidebars. No colour output. Save <strong>both</strong> the Verilog and the matching <code>.mem</code> file.</p>
+  </div>
+  <div id="designControls">
   <label class="field"><span>Starting design</span><select id="preset"><option value="classic">Astral classic</option><option value="geometry">Geometry &amp; resolution</option><option value="colour">Colour and greyscale</option><option value="minimal">Minimal reference</option><option value="bbc405">BBC-style 405-line monochrome (inspired by Test Card D)</option></select></label>
   <h3>Picture elements</h3>
   <label class="toggle">Resolution grid <input type="checkbox" id="grid" checked></label>
@@ -58,6 +81,7 @@ small{color:var(--muted);line-height:1.5}.sr-only{position:absolute;width:1px;he
   <p style="margin:15px 0 8px"><button class="btn" id="reset" type="button">Reset classic design</button></p>
   <small>Changes update the picture and synthesizable Verilog together. The BBC-inspired design is a monochrome tribute to the 405-line Test Card D, displayed within our 720p HDMI raster—not native 405-line timing. The 1280 × 720 timing comes from the existing Gowin <code>video_top.v</code> project.</small>
  </div>
+ </div>
 </aside>
 <section class="workspace" aria-label="Live test card workshop">
   <div class="card">
@@ -71,7 +95,7 @@ small{color:var(--muted);line-height:1.5}.sr-only{position:absolute;width:1px;he
   <div class="work-bottom">
     <div class="card code">
       <div class="card-head"><div><p class="eyebrow">03 / VERILOG GENERATOR</p><h2>Generated <code>testpattern.v</code></h2></div><span class="pill" id="linesBadge">READY</span></div>
-      <div class="actions" style="padding:14px 20px;border-bottom:1px solid #2c4658"><button class="btn primary" id="download" type="button">↓ Download Verilog</button><button class="btn" id="copy" type="button">Copy code</button></div>
+      <div class="actions" style="padding:14px 20px;border-bottom:1px solid #2c4658"><button class="btn primary" id="download" type="button">↓ Download Verilog</button><button class="btn" id="downloadMem" type="button" hidden>↓ Download picture (.mem)</button><button class="btn" id="copy" type="button">Copy code</button></div>
       <pre id="verilog" tabindex="0" aria-label="Automatically generated Verilog source"></pre>
       <div class="copymsg" id="copymsg" style="padding:0 20px"></div>
     </div>
@@ -82,13 +106,14 @@ small{color:var(--muted);line-height:1.5}.sr-only{position:absolute;width:1px;he
         <div class="block"><strong>Tang Primer 20K integration</strong><p>The generated file uses the <code>testpattern</code> module and the same port names as the HDMI demonstration. Replace the <code>src/testpattern.v</code> file in a <em>copy</em> of the working Gowin project.</p></div>
         <div class="block"><strong>Video timing</strong><p>This version draws 1280 × 720 active pixels. The existing <code>video_top.v</code> supplies 1650 × 750 total timing, HDMI transmitter and pixel clock.</p></div>
         <div class="block"><strong>About the raster scan</strong><p>The moving amber line is a teaching visualisation, not an electrical waveform or a cycle-accurate FPGA simulation.</p></div>
-        <div class="block"><strong>Before programming</strong><p>Re-run synthesis and place-and-route in Gowin. The source is generated automatically, but its timing closure and logic utilisation have <strong>not yet been checked on hardware</strong>.</p></div>
+        <div class="block" id="pictureNotes" hidden><strong>Picture upload / memory</strong><p>Download <code>testpattern.v</code> and <code>astral_picture.mem</code>. Replace the existing <code>src/testpattern.v</code> in a <em>copy</em> of the working HDMI project. Put the <code>.mem</code> file alongside the Gowin project <code>.gprj</code> file (and add it to project sources if needed). If Gowin reports it cannot find the file, check its working directory and ROM file path. The generated synchronous ROM is intended for internal block RAM, but synthesis, mapping, timing and hardware behaviour must be checked in Gowin. Uploaded images are processed locally.</p></div>
+         <div class="block"><strong>Before programming</strong><p>Re-run synthesis and place-and-route in Gowin. The source is generated automatically, but its timing closure and logic utilisation have <strong>not yet been checked on hardware</strong>.</p></div>
       </div>
     </div>
   </div>
 </section>
 </main>
-<footer class="footer">ASTRAL ENGINEERING · Virtual FPGA Laboratory · V0.2 with BBC D-inspired monochrome design · No internet connection required once saved.</footer>
+<footer class="footer">ASTRAL ENGINEERING · Virtual FPGA Laboratory · V0.3 with full-frame greyscale picture upload · No internet connection required once saved.</footer>
 <script>
 (function(){
 'use strict';
