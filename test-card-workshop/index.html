@@ -217,7 +217,9 @@ function genBBC(s){
  v=v.replace('FPGA Test Card Workshop V0.1','FPGA Test Card Workshop V0.2 / BBC-inspired 405-line pattern')
     .replace('Designed for 1280x720 active area','BBC D-inspired 4:3 panel inside 1280x720 HDMI active area');
  if(s.lettering && s.caption){
-   v=v.replaceAll("12'd72","12'd639");
+   // Change only the caption's vertical origin, never glyph column 72.
+   v=v.replace("wire [11:0] text_y = (y - 12'd72)", "wire [11:0] text_y = (y - 12'd639)");
+   v=v.replace("y >= 12'd72 && text_y", "y >= 12'd639 && text_y");
  }
  const add=[];
  const p=line=>add.push('    '+line);
